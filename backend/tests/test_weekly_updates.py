@@ -10,7 +10,16 @@ from app.core.security import create_access_token, get_password_hash
 from app.db.base import Base
 from app.db.database import get_db
 from app.main import app
-from app.models import Attendance, Department, Task, TaskAssignee, User, WeeklyReport, WeeklyReportCommitment
+from app.models import (
+    Attendance,
+    Department,
+    Task,
+    TaskAssignee,
+    User,
+    WeeklyReport,
+    WeeklyReportCommitment,
+    WeeklyReportCompletion,
+)
 from app.utils.month_weeks import get_app_timezone
 from app.utils.week_periods import (
     as_local_date,
@@ -587,6 +596,76 @@ def test_reopening_task_removes_suggested_completion(client, users, db_session):
     reports = history.json()["data"]["reports"]
     completions = reports[0]["completions"] if reports else []
     assert all(item["task_id"] != task.id for item in completions)
+
+
+def test_weekly_update_shows_renamed_task_title(client, users, db_session):
+    """Linked completion/commitment titles follow the live task title after a rename."""
+    emp = users["employee"]
+    previous_monday = monday_of(date.today()) - timedelta(days=7)
+    due = due_at_noon(previous_monday + timedelta(days=3))
+    task = Task(
+        title="Old title",
+        status="completed",
+        priority="medium",
+        estimated_hours=2,
+        created_by_id=emp.id,
+        due_date=due,
+        original_due_date=due,
+        completed_at=datetime.now(timezone.utc) - timedelta(days=5),
+    )
+    task.assignees.append(TaskAssignee(user_id=emp.id))
+    db_session.add(task)
+    db_session.flush()
+
+    report = WeeklyReport(
+        user_id=emp.id,
+        period_start=previous_monday,
+        period_end=previous_monday + timedelta(days=4),
+        planning_start=previous_monday + timedelta(days=7),
+        planning_end=previous_monday + timedelta(days=13),
+        status="submitted",
+        submitted_at=datetime.now(timezone.utc) - timedelta(days=4),
+    )
+    db_session.add(report)
+    db_session.flush()
+    db_session.add(
+        WeeklyReportCompletion(
+            weekly_report_id=report.id,
+            task_id=task.id,
+            title="Old title",
+            completion_date=previous_monday + timedelta(days=3),
+            source="suggested",
+            included=True,
+        )
+    )
+    db_session.add(
+        WeeklyReportCommitment(
+            weekly_report_id=report.id,
+            task_id=task.id,
+            title="Old title",
+            estimated_hours=2,
+            due_date=due,
+            original_due_date=due,
+            commitment_type="existing",
+        )
+    )
+    db_session.commit()
+
+    task.title = "Renamed title"
+    db_session.commit()
+
+    history = client.get(
+        f"/api/weekly-updates/users/{emp.id}",
+        params={"week_start": previous_monday.isoformat()},
+        headers=auth_header(emp),
+    )
+    assert history.status_code == 200, history.text
+    reports = history.json()["data"]["reports"]
+    assert reports
+    target = next(r for r in reports if r["period_start"] == previous_monday.isoformat())
+    assert any(c["task_id"] == task.id and c["title"] == "Renamed title" for c in target["completions"])
+    week_tasks = target.get("current_week_tasks") or target.get("commitments") or []
+    assert any(c.get("task_id") == task.id and c["title"] == "Renamed title" for c in week_tasks)
 
 
 def test_carry_forward_reuses_task(client, users, db_session):

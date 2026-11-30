@@ -1488,7 +1488,8 @@ class WeeklyUpdateService:
         return {
             "id": row.id,
             "task_id": row.task_id,
-            "title": row.title,
+            # Prefer live task title so renames show up in weekly updates.
+            "title": task.title if task else row.title,
             "completion_date": row.completion_date.isoformat() if row.completion_date else None,
             "source": row.source,
             "included": row.included,
@@ -1565,7 +1566,8 @@ class WeeklyUpdateService:
         return {
             "id": row.id,
             "task_id": row.task_id,
-            "title": row.title if frozen else (task.title if task else row.title),
+            # Prefer live task title so renames show up in weekly updates (including locked weeks).
+            "title": task.title if task else row.title,
             "description": row.description,
             "estimated_hours": row.estimated_hours if row.estimated_hours is not None else (task.estimated_hours if task else None),
             "due_date": row.due_date if frozen else (task.due_date if task and task.due_date else row.due_date),
