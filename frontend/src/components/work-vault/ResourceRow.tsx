@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Download, ExternalLink, Trash2 } from 'lucide-react';
+import { Download, ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
 import clsx from 'clsx';
@@ -131,7 +131,6 @@ export function ResourceRow({
   const [draftTitle, setDraftTitle] = useState(resource.title);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const openTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setDraftTitle(resource.title);
@@ -142,10 +141,6 @@ export function ResourceRow({
     inputRef.current?.focus();
     inputRef.current?.select();
   }, [renaming]);
-
-  useEffect(() => () => {
-    if (openTimerRef.current != null) window.clearTimeout(openTimerRef.current);
-  }, []);
 
   useEffect(() => {
     if (!confirmDelete) return;
@@ -175,22 +170,8 @@ export function ResourceRow({
     },
   });
 
-  const scheduleOpen = () => {
-    if (renaming) return;
-    if (openTimerRef.current != null) window.clearTimeout(openTimerRef.current);
-    openTimerRef.current = window.setTimeout(() => onOpen(resource), 220);
-  };
-
-  const cancelScheduledOpen = () => {
-    if (openTimerRef.current != null) {
-      window.clearTimeout(openTimerRef.current);
-      openTimerRef.current = null;
-    }
-  };
-
   const startRename = () => {
     if (!resource.can_edit) return;
-    cancelScheduledOpen();
     setDraftTitle(resource.title);
     setRenaming(true);
     setConfirmDelete(false);
@@ -233,7 +214,9 @@ export function ResourceRow({
     >
       <button
         type="button"
-        onClick={scheduleOpen}
+        onClick={() => {
+          if (!renaming) onOpen(resource);
+        }}
         className="w-full block"
         aria-label={`Open ${resource.title}`}
       >
@@ -246,6 +229,7 @@ export function ResourceRow({
           value={draftTitle}
           onChange={(e) => setDraftTitle(e.target.value)}
           onBlur={commitRename}
+          onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
@@ -262,17 +246,13 @@ export function ResourceRow({
           aria-label="Rename file"
         />
       ) : (
-        <p
-          className="text-xs font-medium text-text-primary truncate cursor-default"
-          onClick={scheduleOpen}
-          onDoubleClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            startRename();
-          }}
+        <button
+          type="button"
+          onClick={() => onOpen(resource)}
+          className="w-full text-xs font-medium text-text-primary truncate"
         >
           {resource.title}
-        </p>
+        </button>
       )}
 
       <div className="flex items-center justify-center gap-0.5 mt-0.5">
@@ -292,6 +272,20 @@ export function ResourceRow({
             <ExternalLink className="h-3.5 w-3.5" />
           )}
         </button>
+        {resource.can_edit ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              startRename();
+            }}
+            className="p-1 rounded text-text-muted hover:text-text-primary hover:bg-dark-muted transition-colors"
+            aria-label={`Rename ${resource.title}`}
+            title="Rename"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
         {resource.can_delete ? (
           confirmDelete ? (
             <button
