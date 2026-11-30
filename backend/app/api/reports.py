@@ -9,7 +9,12 @@ from app.db.database import get_db
 from app.models import User
 from app.schemas.common import APIResponse
 from app.services.evaluation_service import EvaluationService
-from app.services.report_analytics_service import WORKLOAD_BUCKETS, build_analytics, workload_tasks
+from app.services.report_analytics_service import (
+    WORKLOAD_BUCKETS,
+    build_analytics,
+    leave_taken_days,
+    workload_tasks,
+)
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -51,6 +56,19 @@ def report_workload_tasks(
     if bucket not in WORKLOAD_BUCKETS:
         raise HTTPException(status_code=400, detail=f"Invalid bucket. Expected one of: {', '.join(WORKLOAD_BUCKETS)}")
     data = workload_tasks(db, user_id, bucket, department_id)
+    return APIResponse(data=data)
+
+
+@router.get("/leave-taken")
+def report_leave_taken(
+    user_id: int = Query(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_manager),
+):
+    try:
+        data = leave_taken_days(db, user_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     return APIResponse(data=data)
 
 

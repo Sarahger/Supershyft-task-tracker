@@ -248,6 +248,21 @@ export interface ReportLeaveBalance {
   through: string;
 }
 
+export interface ReportLeaveTakenDay {
+  date: string;
+  status: 'LEAVE' | 'HALF_DAY' | string;
+  label: string;
+}
+
+export interface ReportLeaveTaken {
+  user_id: number;
+  name: string;
+  year: number;
+  through: string;
+  taken: number;
+  days: ReportLeaveTakenDay[];
+}
+
 export interface ReportWorkloadTask {
   id: number;
   title: string;

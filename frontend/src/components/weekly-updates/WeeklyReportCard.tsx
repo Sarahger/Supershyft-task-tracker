@@ -287,24 +287,24 @@ export function WeeklyReportCard({
         freezeCarriedForward={freezeCarriedForward}
       />
 
-      <div className="border-t border-dark-border" />
+      {report.completions.length > 0 && (
+        <>
+          <div className="border-t border-dark-border" />
 
-      <section className="space-y-1.5">
-        <p className="text-2xs font-medium uppercase tracking-[0.14em] text-text-muted">Completed Tasks</p>
-        {report.completions.length === 0 ? (
-          <p className="text-sm text-text-muted">No tasks yet</p>
-        ) : (
-          <ol className="space-y-1">
-            {report.completions.map((item, i) => (
-              <CompletionRow
-                key={`${item.task_id ?? item.title}-${i}`}
-                item={item}
-                index={i + 1}
-              />
-            ))}
-          </ol>
-        )}
-      </section>
+          <section className="space-y-1.5">
+            <p className="text-2xs font-medium uppercase tracking-[0.14em] text-text-muted">Completed Tasks</p>
+            <ol className="space-y-1">
+              {report.completions.map((item, i) => (
+                <CompletionRow
+                  key={`${item.task_id ?? item.title}-${i}`}
+                  item={item}
+                  index={i + 1}
+                />
+              ))}
+            </ol>
+          </section>
+        </>
+      )}
 
       {thisWeekLeave.length > 0 && (
         <footer className="text-xs text-text-muted space-y-0.5">

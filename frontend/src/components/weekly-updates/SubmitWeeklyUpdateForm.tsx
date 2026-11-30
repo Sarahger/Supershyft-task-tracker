@@ -601,14 +601,14 @@ export function SubmitWeeklyUpdateForm({
         )}
       </section>
 
-      <section className="space-y-3">
-        <div>
-          <h3 className="text-sm font-medium text-text-primary">Completed Tasks</h3>
-          <p className="text-xs text-text-muted mt-0.5">
-            Tasks completed this week (view only). Mark new completions in Weekly Tasks with <span className="text-text-secondary">*completed</span>.
-          </p>
-        </div>
-        {completedTasks.length > 0 ? (
+      {completedTasks.length > 0 && (
+        <section className="space-y-3">
+          <div>
+            <h3 className="text-sm font-medium text-text-primary">Completed Tasks</h3>
+            <p className="text-xs text-text-muted mt-0.5">
+              Tasks completed this week (view only). Mark new completions in Weekly Tasks with <span className="text-text-secondary">*completed</span>.
+            </p>
+          </div>
           <ol className="space-y-1">
             {completedTasks.map((task, i) => {
               const timeLabel = task.estimated_hours != null ? formatHoursLabel(task.estimated_hours) : null;
@@ -639,10 +639,8 @@ export function SubmitWeeklyUpdateForm({
               );
             })}
           </ol>
-        ) : (
-          <p className="text-sm text-text-muted">No tasks yet</p>
-        )}
-      </section>
+        </section>
+      )}
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>

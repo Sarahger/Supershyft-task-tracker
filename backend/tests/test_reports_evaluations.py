@@ -563,3 +563,15 @@ def test_workload_tasks_and_leave_balances(client, users, db_session):
     assert leave["assigned"] == 15
     assert leave["taken"] == 1.5
     assert leave["pending"] == 13.5
+
+    taken_res = client.get(
+        "/api/reports/leave-taken",
+        params={"user_id": employee.id},
+        headers=auth_header(manager),
+    )
+    assert taken_res.status_code == 200, taken_res.text
+    taken_body = taken_res.json()["data"]
+    assert taken_body["taken"] == 1.5
+    assert [row["date"] for row in taken_body["days"]] == ["2026-01-12", "2026-02-03"]
+    assert taken_body["days"][0]["status"] == "LEAVE"
+    assert taken_body["days"][1]["status"] == "HALF_DAY"

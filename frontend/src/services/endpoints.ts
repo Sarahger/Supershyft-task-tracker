@@ -95,7 +95,7 @@ export const usersApi = {
   }) => api.post<APIResponse<User>>('/users', data),
   update: (
     id: number,
-    data: Partial<Pick<User, 'first_name' | 'last_name' | 'email' | 'role' | 'status' | 'job_title' | 'phone'>> & {
+    data: Partial<Pick<User, 'first_name' | 'last_name' | 'email' | 'role' | 'status' | 'job_title' | 'phone' | 'annual_leave_days'>> & {
       department_ids?: number[];
     },
   ) => api.put<APIResponse<User>>(`/users/${id}`, data),
@@ -256,6 +256,8 @@ export const reportsApi = {
     department_id?: number;
   }) =>
     api.get<APIResponse<import('../types').ReportWorkloadTasks>>('/reports/workload-tasks', { params }),
+  leaveTaken: (params: { user_id: number }) =>
+    api.get<APIResponse<import('../types').ReportLeaveTaken>>('/reports/leave-taken', { params }),
   evaluations: (params: { period_start: string; department_id?: number; user_id?: number }) =>
     api.get<APIResponse<import('../types').EvaluationList>>('/reports/evaluations', { params }),
   evaluation: (id: number) =>

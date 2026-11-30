@@ -231,6 +231,55 @@ def _leave_balances(db: Session, department_id: int | None = None) -> list[dict]
     return balances
 
 
+def leave_taken_days(db: Session, user_id: int) -> dict:
+    """Working-day leave/half-day attendance markers for one user, YTD through current week."""
+    user = (
+        db.query(User)
+        .options(joinedload(User.departments))
+        .filter(User.id == user_id)
+        .first()
+    )
+    if user is None:
+        raise ValueError("Employee not found")
+
+    today = date.today()
+    year_start = date(today.year, 1, 1)
+    week_end = monday_of(today) + timedelta(days=6)
+    rows = (
+        db.query(Attendance)
+        .filter(
+            Attendance.user_id == user_id,
+            Attendance.attendance_date >= year_start,
+            Attendance.attendance_date <= week_end,
+            Attendance.status.in_([AttendanceStatus.LEAVE.value, AttendanceStatus.HALF_DAY.value]),
+        )
+        .order_by(Attendance.attendance_date.asc())
+        .all()
+    )
+    days: list[dict] = []
+    taken = 0.0
+    for row in rows:
+        day = row.attendance_date
+        if not is_working_day(day):
+            continue
+        taken += _leave_days_taken(row.status)
+        days.append(
+            {
+                "date": day.isoformat(),
+                "status": row.status,
+                "label": "Half day" if row.status == AttendanceStatus.HALF_DAY.value else "Leave",
+            }
+        )
+    return {
+        "user_id": user.id,
+        "name": user.full_name,
+        "year": today.year,
+        "through": week_end.isoformat(),
+        "taken": round(taken, 1),
+        "days": days,
+    }
+
+
 def _task_matches_bucket(task: Task, bucket: str, now: datetime, week_end: datetime) -> bool:
     is_pending = task.status not in {COMPLETED, CANCELLED}
     if bucket == "pending":

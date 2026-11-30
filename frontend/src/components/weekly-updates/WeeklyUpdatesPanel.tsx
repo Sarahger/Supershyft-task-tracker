@@ -265,10 +265,6 @@ export function WeeklyUpdatesPanel() {
                     </ol>
                   )}
                 </div>
-                <div>
-                  <p className="text-2xs font-medium uppercase tracking-[0.14em] text-text-muted">Completed Tasks</p>
-                  <p className="text-sm text-text-muted mt-1">No tasks yet</p>
-                </div>
               </div>
             </div>
           )}

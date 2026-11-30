@@ -228,13 +228,13 @@ export function MobileTaskToolbar({
           </select>
           {onAssigneeFilterChange && assigneeOptions.length > 0 && (
             <>
-              <label className="text-2xs text-text-muted uppercase tracking-wider mb-1 block">Assignee</label>
+              <label className="text-2xs text-text-muted uppercase tracking-wider mb-1 block">Employee</label>
               <select
                 className="input py-2.5 text-sm w-full min-h-[44px]"
                 value={assigneeFilter}
                 onChange={(e) => onAssigneeFilterChange(e.target.value)}
               >
-                <option value="">All assignees</option>
+                <option value="">All employees</option>
                 {assigneeOptions.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.first_name} {u.last_name}

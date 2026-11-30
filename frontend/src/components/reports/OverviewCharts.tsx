@@ -1,13 +1,19 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { format, parseISO } from 'date-fns';
 import {
   Bar, BarChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { reportsApi } from '../../services/endpoints';
+import { reportsApi, usersApi } from '../../services/endpoints';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getChartTheme } from '../../lib/chartTheme';
 import { Avatar } from '../ui/Avatar';
+import { toast } from '../ui/Toast';
+import {
+  LeaveTakenDrawer,
+  type LeaveTakenDrawerTarget,
+} from './LeaveTakenDrawer';
 import type { ReportAnalytics, ReportAssigneeStats, ReportLeaveBalance } from '../../types';
 
 function periodLabel(start: string) {
@@ -44,6 +50,11 @@ function EmptyChart({ text }: { text: string }) {
 
 function formatLeaveDays(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+function errorMessage(err: unknown, fallback: string) {
+  const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+  return typeof detail === 'string' && detail.trim() ? detail : fallback;
 }
 
 export function OverviewCharts({
@@ -92,7 +103,10 @@ export function OverviewCharts({
         <PerformersChart data={data} chartTheme={chartTheme} onOpen={onOpenEvaluation} />
       </div>
       <div className="lg:col-span-9 lg:min-h-[360px]">
-        <AnnualLeavesCard rows={data.leave_balances ?? []} />
+        <AnnualLeavesCard
+          rows={data.leave_balances ?? []}
+          analyticsKey={[start, end, departmentId ?? null]}
+        />
       </div>
       <div className="lg:col-span-12">
         <PendingWorkChart people={people} chartTheme={chartTheme} />
@@ -101,56 +115,190 @@ export function OverviewCharts({
   );
 }
 
-function AnnualLeavesCard({ rows }: { rows: ReportLeaveBalance[] }) {
+function AssignedLeaveEditor({
+  userId,
+  name,
+  value,
+  onSaved,
+}: {
+  userId: number;
+  name: string;
+  value: number;
+  onSaved: (next: number) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(String(value));
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!editing) setDraft(String(value));
+  }, [value, editing]);
+
+  useEffect(() => {
+    if (editing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [editing]);
+
+  const mutation = useMutation({
+    mutationFn: (annual_leave_days: number) =>
+      usersApi.update(userId, { annual_leave_days }).then((r) => r.data.data),
+    onSuccess: (user) => {
+      const next = user.annual_leave_days ?? value;
+      onSaved(next);
+      setEditing(false);
+      toast.success(`Updated assigned leave for ${name}`);
+    },
+    onError: (err) => {
+      toast.error(errorMessage(err, 'Could not update assigned leave'));
+      setDraft(String(value));
+      setEditing(false);
+    },
+  });
+
+  const commit = () => {
+    const parsed = Number.parseInt(draft, 10);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 365) {
+      toast.error('Assigned leave must be between 0 and 365');
+      setDraft(String(value));
+      setEditing(false);
+      return;
+    }
+    if (parsed === value) {
+      setEditing(false);
+      return;
+    }
+    mutation.mutate(parsed);
+  };
+
+  if (editing) {
+    return (
+      <input
+        ref={inputRef}
+        type="number"
+        min={0}
+        max={365}
+        inputMode="numeric"
+        aria-label={`Assigned leave for ${name}`}
+        value={draft}
+        disabled={mutation.isPending}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+          }
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            setDraft(String(value));
+            setEditing(false);
+          }
+        }}
+        className="w-10 rounded border border-dark-border bg-dark-card px-1 py-0.5 text-center text-2xs tabular-nums text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-primary/40"
+      />
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      title={`Edit assigned leave for ${name}`}
+      onClick={() => setEditing(true)}
+      className="tabular-nums text-2xs text-text-muted underline-offset-2 hover:underline hover:text-text-secondary rounded px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
+    >
+      {formatLeaveDays(value)}
+    </button>
+  );
+}
+
+function AnnualLeavesCard({
+  rows,
+  analyticsKey,
+}: {
+  rows: ReportLeaveBalance[];
+  analyticsKey: [string, string, number | null];
+}) {
+  const qc = useQueryClient();
+  const [takenTarget, setTakenTarget] = useState<LeaveTakenDrawerTarget | null>(null);
   const year = rows[0]?.year ?? new Date().getFullYear();
   const through = rows[0]?.through
     ? format(parseISO(rows[0].through), 'MMM d')
     : null;
 
+  const patchAssigned = (userId: number, assigned: number) => {
+    qc.setQueryData(
+      ['reports-analytics', ...analyticsKey],
+      (current: ReportAnalytics | undefined) => {
+        if (!current?.leave_balances) return current;
+        return {
+          ...current,
+          leave_balances: current.leave_balances.map((row) => {
+            if (row.user_id !== userId) return row;
+            const pending = Math.max(0, Math.round((assigned - row.taken) * 10) / 10);
+            return { ...row, assigned, pending };
+          }),
+        };
+      },
+    );
+  };
+
   return (
-    <ChartCard
-      title="Annual leaves"
-      description={
-        through
-          ? `${year} allotment · taken through week ending ${through}`
-          : `${year} allotment · taken through the current week`
-      }
-      bodyClassName="overflow-y-auto"
-    >
-      {rows.length === 0 ? (
-        <EmptyChart text="No people to show." />
-      ) : (
-        <div className="space-y-3 h-full">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs shrink-0">
-            <span className="text-text-muted font-medium">Assigned</span>
-            <span className="metric-amber-strong font-medium">Taken</span>
-            <span className="metric-emerald-strong font-medium">Remaining</span>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 content-start">
-            {rows.map((row) => (
-              <div
-                key={row.user_id}
-                className="rounded-lg border border-dark-border bg-surface-subtle px-3 py-2.5 flex items-center gap-2.5"
-                title={row.name}
-              >
-                <Avatar name={row.name} size="md" />
-                <div className="flex items-baseline gap-2.5 min-w-0">
-                  <span className="tabular-nums text-2xs text-text-muted">
-                    {formatLeaveDays(row.assigned)}
-                  </span>
-                  <span className="tabular-nums text-base font-semibold metric-amber-strong">
-                    {formatLeaveDays(row.taken)}
-                  </span>
-                  <span className="tabular-nums text-base font-semibold metric-emerald-strong">
-                    {formatLeaveDays(row.pending)}
-                  </span>
+    <>
+      <ChartCard
+        title="Annual leaves"
+        description={
+          through
+            ? `${year} allotment · taken through week ending ${through}`
+            : `${year} allotment · taken through the current week`
+        }
+        bodyClassName="overflow-y-auto"
+      >
+        {rows.length === 0 ? (
+          <EmptyChart text="No people to show." />
+        ) : (
+          <div className="space-y-3 h-full">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs shrink-0">
+              <span className="text-text-muted font-medium">Assigned</span>
+              <span className="metric-amber-strong font-medium">Taken</span>
+              <span className="metric-emerald-strong font-medium">Remaining</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 content-start">
+              {rows.map((row) => (
+                <div
+                  key={row.user_id}
+                  className="rounded-lg border border-dark-border bg-surface-subtle px-3 py-2.5 flex items-center gap-2.5"
+                  title={row.name}
+                >
+                  <Avatar name={row.name} size="md" />
+                  <div className="flex items-baseline gap-2.5 min-w-0">
+                    <AssignedLeaveEditor
+                      userId={row.user_id}
+                      name={row.name}
+                      value={row.assigned}
+                      onSaved={(next) => patchAssigned(row.user_id, next)}
+                    />
+                    <button
+                      type="button"
+                      title={`View leave dates for ${row.name}`}
+                      onClick={() => setTakenTarget({ userId: row.user_id, personName: row.name })}
+                      className="tabular-nums text-base font-semibold metric-amber-strong underline-offset-2 hover:underline rounded px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
+                    >
+                      {formatLeaveDays(row.taken)}
+                    </button>
+                    <span className="tabular-nums text-base font-semibold metric-emerald-strong">
+                      {formatLeaveDays(row.pending)}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
-      )}
-    </ChartCard>
+        )}
+      </ChartCard>
+      <LeaveTakenDrawer target={takenTarget} onClose={() => setTakenTarget(null)} />
+    </>
   );
 }
 

@@ -205,7 +205,7 @@ export function TaskToolbar({
                 </select>
                 {onAssigneeFilterChange && assigneeOptions.length > 0 && (
                   <>
-                    <label className="text-2xs text-text-muted uppercase tracking-wider mb-1 block">Assignee</label>
+                    <label className="text-2xs text-text-muted uppercase tracking-wider mb-1 block">Employee</label>
                     <select className="input py-1 text-sm" value={assigneeFilter} onChange={(e) => onAssigneeFilterChange(e.target.value)}>
                       <option value="">All</option>
                       {assigneeOptions.map((u) => (
