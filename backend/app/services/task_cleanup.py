@@ -1,4 +1,4 @@
-"""Periodic maintenance: archive completed tasks after 30 days, purge archived after 6 months."""
+"""Periodic maintenance: archive completed after 30d, delete cancelled after 90d, purge archived after 6 months."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from app.services.storage import delete_stored_file
 logger = logging.getLogger(__name__)
 
 COMPLETED_RETENTION_DAYS = 30
+CANCELLED_RETENTION_DAYS = 90
 DELETED_RETENTION_DAYS = 180
 _CLEANUP_MIN_INTERVAL_SEC = 60 * 60  # at most once per hour per process
 _last_cleanup_at = 0.0
@@ -62,6 +63,35 @@ def archive_stale_completed_tasks(db: Session, older_than_days: int | None = Non
 
     db.commit()
     logger.info("Auto-archived %s completed task(s) older than %s days", len(candidates), days)
+    return len(candidates)
+
+
+def purge_stale_cancelled_tasks(db: Session, older_than_days: int | None = None) -> int:
+    """Permanently delete cancelled tasks older than N days (default 3 months)."""
+    days = older_than_days if older_than_days is not None else _retention_days(
+        "CANCELLED_RETENTION_DAYS", CANCELLED_RETENTION_DAYS
+    )
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+
+    candidates = (
+        db.query(Task)
+        .options(joinedload(Task.attachments))
+        .filter(
+            Task.status == TaskStatus.CANCELLED.value,
+            Task.updated_at <= cutoff,
+        )
+        .all()
+    )
+
+    if not candidates:
+        return 0
+
+    for task in candidates:
+        _delete_attachment_files(list(task.attachments or []))
+        db.delete(task)
+
+    db.commit()
+    logger.info("Permanently deleted %s cancelled task(s) older than %s days", len(candidates), days)
     return len(candidates)
 
 
@@ -125,8 +155,13 @@ def purge_stale_deleted_tasks(db: Session, older_than_days: int | None = None) -
 
 def run_task_retention_cleanup(db: Session) -> dict[str, int]:
     archived = archive_stale_completed_tasks(db)
+    cancelled_purged = purge_stale_cancelled_tasks(db)
     purged = purge_stale_deleted_tasks(db)
-    return {"archived_count": archived, "purged_count": purged}
+    return {
+        "archived_count": archived,
+        "cancelled_purged_count": cancelled_purged,
+        "purged_count": purged,
+    }
 
 
 def maybe_archive_stale_completed_tasks(db: Session, force: bool = False) -> int:
@@ -141,7 +176,7 @@ def maybe_run_task_retention_cleanup(db: Session, force: bool = False) -> dict[s
     now = time.monotonic()
     with _cleanup_lock:
         if not force and (now - _last_cleanup_at) < _CLEANUP_MIN_INTERVAL_SEC:
-            return {"archived_count": 0, "purged_count": 0}
+            return {"archived_count": 0, "cancelled_purged_count": 0, "purged_count": 0}
         _last_cleanup_at = now
 
     try:
@@ -149,4 +184,4 @@ def maybe_run_task_retention_cleanup(db: Session, force: bool = False) -> dict[s
     except Exception:
         logger.exception("Task retention cleanup failed")
         db.rollback()
-        return {"archived_count": 0, "purged_count": 0}
+        return {"archived_count": 0, "cancelled_purged_count": 0, "purged_count": 0}

@@ -57,6 +57,7 @@ class Settings(BaseSettings):
     TASK_CALL_BUFFER_MINUTES: int = 5
 
     COMPLETED_RETENTION_DAYS: int = 30
+    CANCELLED_RETENTION_DAYS: int = 90
     DELETED_RETENTION_DAYS: int = 180
     CRON_SECRET: str = ""
 

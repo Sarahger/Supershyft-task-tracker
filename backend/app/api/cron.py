@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.db.database import get_db
 from app.schemas.common import APIResponse
 from app.services.task_cleanup import (
+    CANCELLED_RETENTION_DAYS,
     COMPLETED_RETENTION_DAYS,
     DELETED_RETENTION_DAYS,
     run_task_retention_cleanup,
@@ -32,17 +33,19 @@ def cron_task_retention(
     db: Session = Depends(get_db),
     authorization: str | None = Header(default=None),
 ):
-    """Daily job: archive completed (>30d) and permanently delete archived (>180d / 6 months)."""
+    """Daily job: archive completed (>30d), delete cancelled (>90d), purge archived (>180d)."""
     _verify_cron(authorization)
     result = run_task_retention_cleanup(db)
     return APIResponse(
         data={
             **result,
             "completed_retention_days": COMPLETED_RETENTION_DAYS,
+            "cancelled_retention_days": CANCELLED_RETENTION_DAYS,
             "deleted_retention_days": DELETED_RETENTION_DAYS,
         },
         message=(
             f"Archived {result['archived_count']} completed task(s); "
+            f"permanently deleted {result.get('cancelled_purged_count', 0)} cancelled task(s); "
             f"permanently deleted {result['purged_count']} old deleted task(s)"
         ),
     )
