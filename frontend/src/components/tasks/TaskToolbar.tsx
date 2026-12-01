@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import {
-  Search, Filter, ArrowUpDown, LayoutList, Plus, Columns3,
+  Search, ArrowUpDown, LayoutList, Plus, Columns3,
   X, Bookmark, CalendarDays, CalendarRange,
 } from 'lucide-react';
 import clsx from 'clsx';
@@ -72,19 +72,15 @@ export function TaskToolbar({
   showViewSelector = true,
 }: TaskToolbarProps) {
   const { enabledViewModes } = useTaskViewPreferences();
-  const [showFilter, setShowFilter] = useState(false);
   const [showSort, setShowSort] = useState(false);
   const filterRef = useRef<HTMLDivElement>(null);
 
-  const anyMenuOpen = showFilter || showSort;
-
   const closeMenus = () => {
-    setShowFilter(false);
     setShowSort(false);
   };
 
   useEffect(() => {
-    if (!anyMenuOpen) return;
+    if (!showSort) return;
 
     const onPointerDown = (e: MouseEvent | TouchEvent) => {
       const target = e.target as Node | null;
@@ -106,9 +102,7 @@ export function TaskToolbar({
       document.removeEventListener('touchstart', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [anyMenuOpen]);
-
-  const activeFilters = [statusFilter, priorityFilter, assigneeFilter].filter(Boolean).length;
+  }, [showSort]);
 
   return (
     <div className="space-y-3 mb-4">
@@ -163,7 +157,7 @@ export function TaskToolbar({
         </div>
 
         {/* Filters, sort + view switcher */}
-        {anyMenuOpen && (
+        {showSort && (
           <div
             className="fixed inset-0 z-20"
             aria-hidden
@@ -172,89 +166,90 @@ export function TaskToolbar({
         )}
         <div
           ref={filterRef}
-          className={clsx('flex items-center gap-1 min-w-0 w-full', anyMenuOpen && 'relative z-30')}
+          className={clsx('flex items-center gap-2 min-w-0 w-full flex-wrap', showSort && 'relative z-30')}
         >
-          <div className="flex items-center gap-1 min-w-0 flex-1">
-          {/* Filter */}
-          <div className="relative shrink-0">
-            <button
-              onClick={() => { setShowFilter(!showFilter); setShowSort(false); }}
-              className={clsx('toolbar-btn', activeFilters > 0 && 'text-text-primary bg-dark-hover')}
-              title="Filter"
+          <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
+            <label className="sr-only" htmlFor="task-filter-status">Status</label>
+            <select
+              id="task-filter-status"
+              className="input py-1.5 text-sm h-9 w-auto min-w-[8.5rem]"
+              value={statusFilter}
+              onChange={(e) => onStatusFilterChange(e.target.value)}
             >
-              <Filter className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Filter</span>
-              {activeFilters > 0 && <span className="text-2xs bg-surface-active px-1 rounded">{activeFilters}</span>}
-            </button>
-            {showFilter && (
-              <div className="absolute top-full left-0 mt-1 w-56 max-w-[calc(100vw-2rem)] rounded-xl dropdown-panel border border-dark-border p-3 z-30">
-                <label className="text-2xs text-text-muted uppercase tracking-wider mb-1 block">Status</label>
-                <select className="input py-1 text-sm mb-3" value={statusFilter} onChange={(e) => onStatusFilterChange(e.target.value)}>
-                  <option value="">All</option>
-                  {SELECTABLE_STATUS_OPTIONS.map(({ value, label }) => (
-                    <option key={value} value={value}>{label}</option>
+              <option value="">All statuses</option>
+              {SELECTABLE_STATUS_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+
+            <label className="sr-only" htmlFor="task-filter-priority">Priority</label>
+            <select
+              id="task-filter-priority"
+              className="input py-1.5 text-sm h-9 w-auto min-w-[8rem]"
+              value={priorityFilter}
+              onChange={(e) => onPriorityFilterChange(e.target.value)}
+            >
+              <option value="">All priorities</option>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="critical">Critical</option>
+            </select>
+
+            {onAssigneeFilterChange && assigneeOptions.length > 0 && (
+              <>
+                <label className="sr-only" htmlFor="task-filter-employee">Employee</label>
+                <select
+                  id="task-filter-employee"
+                  className="input py-1.5 text-sm h-9 w-auto min-w-[9rem] max-w-[14rem]"
+                  value={assigneeFilter}
+                  onChange={(e) => onAssigneeFilterChange(e.target.value)}
+                >
+                  <option value="">All employees</option>
+                  {assigneeOptions.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.first_name} {u.last_name}
+                    </option>
                   ))}
                 </select>
-                <label className="text-2xs text-text-muted uppercase tracking-wider mb-1 block">Priority</label>
-                <select className="input py-1 text-sm mb-3" value={priorityFilter} onChange={(e) => onPriorityFilterChange(e.target.value)}>
-                  <option value="">All</option>
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                  <option value="critical">Critical</option>
-                </select>
-                {onAssigneeFilterChange && assigneeOptions.length > 0 && (
-                  <>
-                    <label className="text-2xs text-text-muted uppercase tracking-wider mb-1 block">Employee</label>
-                    <select className="input py-1 text-sm" value={assigneeFilter} onChange={(e) => onAssigneeFilterChange(e.target.value)}>
-                      <option value="">All</option>
-                      {assigneeOptions.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.first_name} {u.last_name}
-                        </option>
-                      ))}
-                    </select>
-                  </>
-                )}
-              </div>
+              </>
             )}
-          </div>
 
-          {/* Sort */}
-          <div className="relative shrink-0">
-            <button
-              onClick={() => { setShowSort(!showSort); setShowFilter(false); }}
-              className="toolbar-btn"
-              title="Sort"
-            >
-              <ArrowUpDown className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Sort</span>
-            </button>
-            {showSort && (
-              <div className="absolute top-full left-0 mt-1 w-48 max-w-[calc(100vw-2rem)] rounded-xl dropdown-panel border border-dark-border p-2 z-30">
-                {[
-                  { v: 'updated_at', l: 'Last updated' },
-                  { v: 'title', l: 'Name' },
-                  { v: 'due_date', l: 'Due date' },
-                  { v: 'priority', l: 'Priority' },
-                  { v: 'status', l: 'Status' },
-                ].map((o) => (
-                  <button
-                    key={o.v}
-                    onClick={() => onSortFieldChange(o.v)}
-                    className={clsx('w-full text-left px-2 py-1.5 text-sm rounded hover:bg-dark-hover', sortField === o.v && 'text-text-primary bg-dark-hover')}
-                  >
-                    {o.l}
-                  </button>
-                ))}
-                <div className="border-t border-dark-border mt-1 pt-1">
-                  <button onClick={onSortDirToggle} className="w-full text-left px-2 py-1.5 text-sm text-text-secondary hover:bg-dark-hover rounded">
-                    {sortDir === 'asc' ? '↑ Ascending' : '↓ Descending'}
-                  </button>
+            {/* Sort */}
+            <div className="relative shrink-0">
+              <button
+                onClick={() => setShowSort(!showSort)}
+                className="toolbar-btn"
+                title="Sort"
+              >
+                <ArrowUpDown className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Sort</span>
+              </button>
+              {showSort && (
+                <div className="absolute top-full left-0 mt-1 w-48 max-w-[calc(100vw-2rem)] rounded-xl dropdown-panel border border-dark-border p-2 z-30">
+                  {[
+                    { v: 'updated_at', l: 'Last updated' },
+                    { v: 'title', l: 'Name' },
+                    { v: 'due_date', l: 'Due date' },
+                    { v: 'priority', l: 'Priority' },
+                    { v: 'status', l: 'Status' },
+                  ].map((o) => (
+                    <button
+                      key={o.v}
+                      onClick={() => onSortFieldChange(o.v)}
+                      className={clsx('w-full text-left px-2 py-1.5 text-sm rounded hover:bg-dark-hover', sortField === o.v && 'text-text-primary bg-dark-hover')}
+                    >
+                      {o.l}
+                    </button>
+                  ))}
+                  <div className="border-t border-dark-border mt-1 pt-1">
+                    <button onClick={onSortDirToggle} className="w-full text-left px-2 py-1.5 text-sm text-text-secondary hover:bg-dark-hover rounded">
+                      {sortDir === 'asc' ? '↑ Ascending' : '↓ Descending'}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
           </div>
 
           {/* View selector — always visible on the right */}

@@ -10,7 +10,6 @@ import { TaskDatabase, TaskDatabaseSkeleton, useColumnVisibility, type SortField
 import { TaskToolbar, SavedFiltersBar, type GroupBy, type ViewMode } from './TaskToolbar';
 import { MobileTaskToolbar } from './MobileTaskToolbar';
 import { MobileTasksView } from './MobileTasksView';
-import { CompletedTasksList } from './CompletedTasksList';
 import { groupTasksByDueSections } from './TaskCard';
 import { FloatingActionButton } from '../layout/FloatingActionButton';
 import { EmptyState } from '../ui/Skeleton';
@@ -31,8 +30,8 @@ const TaskWeekViewSkeleton = lazy(() => import('./TaskWeekView').then((m) => ({ 
 
 const REFERENCE_STALE_MS = 5 * 60 * 1000;
 
-/** Top pills: all departments, a specific department, or completed (archived backend). */
-export type DeptTab = 'all' | 'archived' | number;
+/** Top pills: all departments, or a specific department. */
+export type DeptTab = 'all' | number;
 
 interface TasksWorkspaceProps {
   title: string;
@@ -153,7 +152,6 @@ export function TasksWorkspace({
     };
   }, [calendarWeek]);
 
-  const isDeletedView = deptTab === 'archived' && showQuickFilters;
   const selectedDepartmentId = typeof deptTab === 'number' ? deptTab : undefined;
 
   const sharedListFilters = useMemo(() => ({
@@ -162,19 +160,9 @@ export function TasksWorkspace({
     priority: priorityFilter || undefined,
     assignee_id: assigneeFilter ? Number(assigneeFilter) : undefined,
     department_id: selectedDepartmentId,
-    archived: isDeletedView ? true : undefined,
-  }), [search, statusFilter, priorityFilter, assigneeFilter, selectedDepartmentId, isDeletedView]);
+  }), [search, statusFilter, priorityFilter, assigneeFilter, selectedDepartmentId]);
 
   const filters = useMemo(() => {
-    if (isDeletedView) {
-      return {
-        ...sharedListFilters,
-        page: 1,
-        page_size: 500,
-        sort_by: 'deleted_at',
-        sort_order: 'desc',
-      };
-    }
     if (viewMode === 'calendar') {
       return {
         ...sharedListFilters,
@@ -208,7 +196,7 @@ export function TasksWorkspace({
       sort_by: sortField,
       sort_order: sortDir,
     };
-  }, [sharedListFilters, isDeletedView, viewMode, calendarWindow, weekWindow, page, sortField, sortDir]);
+  }, [sharedListFilters, viewMode, calendarWindow, weekWindow, page, sortField, sortDir]);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: [...queryKey, filters, listFilters],
@@ -308,7 +296,7 @@ export function TasksWorkspace({
   const tasks = data?.items || [];
   const displayTasks = tasks;
 
-  const showViewsEffective = showViews && !isDeletedView;
+  const showViewsEffective = showViews;
   const groups = groupTasks(displayTasks, groupBy);
 
   const statusMutation = useMutation({
@@ -392,15 +380,14 @@ export function TasksWorkspace({
     const options: { id: string; label: string }[] = [
       { id: 'all', label: 'All' },
       ...depts.map((d) => ({ id: String(d.id), label: d.name })),
-      { id: 'archived', label: 'Completed' },
     ];
     return options;
   }, [departments]);
 
   const selectDeptTab = (id: string) => {
     setPage(1);
-    if (id === 'all' || id === 'archived') {
-      setDeptTab(id);
+    if (id === 'all') {
+      setDeptTab('all');
       return;
     }
     const n = Number(id);
@@ -486,7 +473,7 @@ export function TasksWorkspace({
         onSortDirToggle={() => setSortDir((d) => d === 'asc' ? 'desc' : 'asc')}
         viewMode={viewMode}
         onViewModeChange={handleViewModeChange}
-        onNewTask={isDeletedView ? undefined : handleOpenCreate}
+        onNewTask={handleOpenCreate}
         totalCount={data?.total}
         selectedCount={selectedIds.size}
         onBulkStatusChange={(status) => bulkMutation.mutate({ ids: Array.from(selectedIds), status })}
@@ -495,7 +482,7 @@ export function TasksWorkspace({
       />
       </div>
 
-      {savedFilters?.length > 0 && !isMobile && !isDeletedView && (
+      {savedFilters?.length > 0 && !isMobile && (
         <SavedFiltersBar filters={savedFilters} onApply={applySavedFilter} />
       )}
 
@@ -526,8 +513,6 @@ export function TasksWorkspace({
             </button>
           }
         />
-      ) : isDeletedView ? (
-        <CompletedTasksList tasks={displayTasks} onTaskClick={openTask} />
       ) : !displayTasks.length && viewMode !== 'calendar' && viewMode !== 'weekly' && !isMobile ? (
         <EmptyState title="No tasks" description="Create a task or adjust your filters." />
       ) : viewMode === 'kanban' ? (
@@ -590,7 +575,7 @@ export function TasksWorkspace({
                 editable
                 onStatusChange={(id, status) => statusMutation.mutate({ id, status })}
                 onPriorityChange={(id, priority) => priorityMutation.mutate({ id, priority })}
-                onDeleteTask={allowDelete && !isDeletedView ? requestDeleteTask : undefined}
+                onDeleteTask={allowDelete ? requestDeleteTask : undefined}
               />
             </div>
           ))}
@@ -605,7 +590,7 @@ export function TasksWorkspace({
         </div>
       )}
 
-      {isMobile && !isDeletedView && <FloatingActionButton onClick={handleOpenCreate} />}
+      {isMobile && <FloatingActionButton onClick={handleOpenCreate} />}
 
       {allowDelete && (
       <DeleteTaskModal
