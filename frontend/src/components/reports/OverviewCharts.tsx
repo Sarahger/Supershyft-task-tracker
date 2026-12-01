@@ -1,15 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { format, parseISO } from 'date-fns';
 import {
   Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { reportsApi, usersApi } from '../../services/endpoints';
+import { reportsApi } from '../../services/endpoints';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getChartTheme } from '../../lib/chartTheme';
 import { Avatar } from '../ui/Avatar';
-import { toast } from '../ui/Toast';
+import { Button } from '../ui/Button';
+import {
+  AssignedLeavesDrawer,
+  LEAVE_BALANCES_QUERY_KEY,
+} from './AssignedLeavesDrawer';
 import {
   LeaveTakenDrawer,
   type LeaveTakenDrawerTarget,
@@ -32,23 +36,30 @@ function periodLabel(start: string, end?: string) {
 function ChartCard({
   title,
   description,
+  action,
   children,
   className,
   bodyClassName,
 }: {
   title: string;
   description?: string;
+  action?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
   bodyClassName?: string;
 }) {
   return (
     <section className={clsx('card p-6 min-h-[280px] h-full flex flex-col', className)}>
-      <h3 className="text-sm font-medium text-text-primary shrink-0">{title}</h3>
-      {description && (
-        <p className="text-xs text-text-muted mt-1 mb-4 shrink-0">{description}</p>
-      )}
-      <div className={clsx('flex-1 min-h-0', bodyClassName)}>{children}</div>
+      <div className="flex items-start justify-between gap-3 shrink-0">
+        <div className="min-w-0">
+          <h3 className="text-sm font-medium text-text-primary">{title}</h3>
+          {description && (
+            <p className="text-xs text-text-muted mt-1">{description}</p>
+          )}
+        </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
+      </div>
+      <div className={clsx('flex-1 min-h-0 mt-4', bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -59,11 +70,6 @@ function EmptyChart({ text }: { text: string }) {
 
 function formatLeaveDays(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
-
-function errorMessage(err: unknown, fallback: string) {
-  const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-  return typeof detail === 'string' && detail.trim() ? detail : fallback;
 }
 
 export function OverviewCharts({
@@ -109,109 +115,9 @@ export function OverviewCharts({
   );
 }
 
-function AssignedLeaveEditor({
-  userId,
-  name,
-  value,
-  onSaved,
-}: {
-  userId: number;
-  name: string;
-  value: number;
-  onSaved: (next: number) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(String(value));
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!editing) setDraft(String(value));
-  }, [value, editing]);
-
-  useEffect(() => {
-    if (editing) {
-      inputRef.current?.focus();
-      inputRef.current?.select();
-    }
-  }, [editing]);
-
-  const mutation = useMutation({
-    mutationFn: (annual_leave_days: number) =>
-      usersApi.update(userId, { annual_leave_days }).then((r) => r.data.data),
-    onSuccess: (user) => {
-      const next = user.annual_leave_days ?? value;
-      onSaved(next);
-      setEditing(false);
-      toast.success(`Updated assigned leave for ${name}`);
-    },
-    onError: (err) => {
-      toast.error(errorMessage(err, 'Could not update assigned leave'));
-      setDraft(String(value));
-      setEditing(false);
-    },
-  });
-
-  const commit = () => {
-    const parsed = Number.parseInt(draft, 10);
-    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 365) {
-      toast.error('Assigned leave must be between 0 and 365');
-      setDraft(String(value));
-      setEditing(false);
-      return;
-    }
-    if (parsed === value) {
-      setEditing(false);
-      return;
-    }
-    mutation.mutate(parsed);
-  };
-
-  if (editing) {
-    return (
-      <input
-        ref={inputRef}
-        type="number"
-        min={0}
-        max={365}
-        inputMode="numeric"
-        aria-label={`Assigned leave for ${name}`}
-        value={draft}
-        disabled={mutation.isPending}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            commit();
-          }
-          if (e.key === 'Escape') {
-            e.preventDefault();
-            setDraft(String(value));
-            setEditing(false);
-          }
-        }}
-        className="w-10 rounded border border-dark-border bg-dark-card px-1 py-0.5 text-center text-2xs tabular-nums text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-primary/40"
-      />
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      title={`Edit assigned leave for ${name}`}
-      onClick={() => setEditing(true)}
-      className="tabular-nums text-2xs text-text-muted underline-offset-2 hover:underline hover:text-text-secondary rounded px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
-    >
-      {formatLeaveDays(value)}
-    </button>
-  );
-}
-
-const LEAVE_BALANCES_QUERY_KEY = ['reports-leave-balances'] as const;
-
 function AnnualLeavesCard() {
-  const qc = useQueryClient();
   const [takenTarget, setTakenTarget] = useState<LeaveTakenDrawerTarget | null>(null);
+  const [editingAssigned, setEditingAssigned] = useState(false);
   const year = new Date().getFullYear();
 
   // Stable, unfiltered fetch — annual leaves ignore duration and department filters.
@@ -232,17 +138,6 @@ function AnnualLeavesCard() {
     : null;
   const displayYear = rows[0]?.year ?? year;
 
-  const patchAssigned = (userId: number, assigned: number) => {
-    qc.setQueryData(LEAVE_BALANCES_QUERY_KEY, (current: ReportLeaveBalance[] | undefined) => {
-      if (!current) return current;
-      return current.map((row) => {
-        if (row.user_id !== userId) return row;
-        const pending = Math.max(0, Math.round((assigned - row.taken) * 10) / 10);
-        return { ...row, assigned, pending };
-      });
-    });
-  };
-
   return (
     <>
       <ChartCard
@@ -251,6 +146,18 @@ function AnnualLeavesCard() {
           through
             ? `${displayYear} allotment · taken through week ending ${through}`
             : `${displayYear} allotment · taken through the current week`
+        }
+        action={
+          !isLoading && !isError && rows.length > 0 ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setEditingAssigned(true)}
+            >
+              Edit assigned
+            </Button>
+          ) : null
         }
         bodyClassName="overflow-y-auto"
       >
@@ -271,28 +178,29 @@ function AnnualLeavesCard() {
               {rows.map((row) => (
                 <div
                   key={row.user_id}
-                  className="rounded-lg border border-dark-border bg-surface-subtle px-3 py-2.5 flex items-center gap-2.5"
-                  title={row.name}
+                  className="rounded-lg border border-dark-border bg-surface-subtle px-3 py-2.5 flex items-center gap-2.5 min-w-0"
                 >
                   <Avatar name={row.name} size="md" />
-                  <div className="flex items-baseline gap-2.5 min-w-0">
-                    <AssignedLeaveEditor
-                      userId={row.user_id}
-                      name={row.name}
-                      value={row.assigned}
-                      onSaved={(next) => patchAssigned(row.user_id, next)}
-                    />
-                    <button
-                      type="button"
-                      title={`View leave dates for ${row.name}`}
-                      onClick={() => setTakenTarget({ userId: row.user_id, personName: row.name })}
-                      className="tabular-nums text-base font-semibold metric-amber-strong underline-offset-2 hover:underline rounded px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
-                    >
-                      {formatLeaveDays(row.taken)}
-                    </button>
-                    <span className="tabular-nums text-base font-semibold metric-emerald-strong">
-                      {formatLeaveDays(row.pending)}
-                    </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-text-primary truncate" title={row.name}>
+                      {row.name}
+                    </p>
+                    <div className="flex items-baseline gap-2.5 mt-0.5">
+                      <span className="tabular-nums text-sm text-text-muted">
+                        {formatLeaveDays(row.assigned)}
+                      </span>
+                      <button
+                        type="button"
+                        title={`View leave dates for ${row.name}`}
+                        onClick={() => setTakenTarget({ userId: row.user_id, personName: row.name })}
+                        className="tabular-nums text-base font-semibold metric-amber-strong underline-offset-2 hover:underline rounded px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
+                      >
+                        {formatLeaveDays(row.taken)}
+                      </button>
+                      <span className="tabular-nums text-base font-semibold metric-emerald-strong">
+                        {formatLeaveDays(row.pending)}
+                      </span>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -301,6 +209,12 @@ function AnnualLeavesCard() {
         )}
       </ChartCard>
       <LeaveTakenDrawer target={takenTarget} onClose={() => setTakenTarget(null)} />
+      <AssignedLeavesDrawer
+        open={editingAssigned}
+        year={displayYear}
+        rows={rows}
+        onClose={() => setEditingAssigned(false)}
+      />
     </>
   );
 }
