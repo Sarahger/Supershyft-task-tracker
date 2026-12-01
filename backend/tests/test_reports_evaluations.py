@@ -261,6 +261,49 @@ def test_weekly_periods_average_for_month(client, users):
     assert performers[0]["score"] == expected_avg
     assert performers[0]["evaluation_count"] == 2
 
+    # Selected week only includes scorecards that cover that week.
+    week_only = client.get(
+        "/api/reports/analytics",
+        params={"start_date": "2026-11-08", "end_date": "2026-11-14"},
+        headers=headers,
+    )
+    week_performers = week_only.json()["data"]["top_performers"]
+    assert len(week_performers) == 1
+    assert week_performers[0]["score"] == score2
+    assert week_performers[0]["evaluation_count"] == 1
+    assert week_performers[0]["evaluation_id"] == week2_id
+
+
+def test_top_performers_includes_monthly_score_for_selected_week(client, users):
+    manager = users["manager"]
+    employee = users["employee"]
+    headers = auth_header(manager)
+
+    month = client.post(
+        "/api/reports/evaluations",
+        json=score_payload(user_id=employee.id, period_start="2026-11-01", period_end="2026-11-30"),
+        headers=headers,
+    )
+    assert month.status_code == 200, month.text
+    month_id = month.json()["data"]["id"]
+    submitted = client.post(
+        f"/api/reports/evaluations/{month_id}/submit",
+        json=score_payload(user_id=employee.id, period_start="2026-11-01", period_end="2026-11-30"),
+        headers=headers,
+    )
+    assert submitted.status_code == 200
+    score = submitted.json()["data"]["overall_score"]
+
+    ranked = client.get(
+        "/api/reports/analytics",
+        params={"start_date": "2026-11-10", "end_date": "2026-11-14"},
+        headers=headers,
+    )
+    performers = ranked.json()["data"]["top_performers"]
+    assert len(performers) == 1
+    assert performers[0]["evaluation_id"] == month_id
+    assert performers[0]["score"] == score
+
 
 def test_rejects_overlap_and_cross_month_and_short_period(client, users):
     manager = users["manager"]

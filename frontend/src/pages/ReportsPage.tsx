@@ -21,27 +21,48 @@ import {
 } from '../components/reports/WorkloadTasksDrawer';
 import type { ReportAssigneeStats, WorkloadBucket } from '../types';
 
-function WorkloadBar({ person }: { person: ReportAssigneeStats }) {
-  const total = person.pending || 1;
-  const segments = [
-    { value: person.overdue, color: '#ef4444', label: 'Overdue' },
-    { value: person.blocked, color: '#fb923c', label: 'Blocked' },
-    { value: person.in_progress, color: '#fbbf24', label: 'In progress' },
-    {
-      value: Math.max(0, person.pending - person.overdue - person.blocked - person.in_progress),
-      color: '#60a5fa',
-      label: 'Other pending',
-    },
-  ].filter((s) => s.value > 0);
+/** Mini pending-work bar: length vs max pending · blue = pending · red = overdue. */
+function WorkloadBar({
+  person,
+  maxPending,
+}: {
+  person: ReportAssigneeStats;
+  maxPending: number;
+}) {
+  const pending = Math.max(0, person.pending);
+  const overdue = Math.max(0, Math.min(person.overdue, pending));
+  const otherPending = Math.max(0, pending - overdue);
+
+  if (pending <= 0 || maxPending <= 0) {
+    return (
+      <div
+        className="h-2.5 rounded-full bg-dark-muted min-w-[96px]"
+        title="No pending work"
+      />
+    );
+  }
+
+  const widthPct = Math.max(8, (pending / maxPending) * 100);
 
   return (
-    <div className="flex h-2 rounded-full overflow-hidden bg-dark-muted min-w-[80px]" title={`${person.pending} pending tasks`}>
-      {segments.map((seg) => (
-        <div
-          key={seg.label}
-          style={{ width: `${(seg.value / total) * 100}%`, backgroundColor: seg.color }}
-        />
-      ))}
+    <div
+      className="h-2.5 rounded-full bg-dark-muted min-w-[96px] overflow-hidden"
+      title={`${pending} pending · ${overdue} overdue`}
+    >
+      <div className="flex h-full" style={{ width: `${widthPct}%` }}>
+        {otherPending > 0 && (
+          <div
+            style={{ width: `${(otherPending / pending) * 100}%`, backgroundColor: '#3b82f6' }}
+            title="Pending"
+          />
+        )}
+        {overdue > 0 && (
+          <div
+            style={{ width: `${(overdue / pending) * 100}%`, backgroundColor: '#ef4444' }}
+            title="Overdue"
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -83,6 +104,8 @@ function PersonWorkloadTable({
     return <p className="text-sm text-text-muted py-8 text-center">No assigned tasks yet.</p>;
   }
 
+  const maxPending = Math.max(0, ...people.map((person) => person.pending));
+
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -97,7 +120,12 @@ function PersonWorkloadTable({
             <th className="px-3 py-3 text-2xs font-medium text-text-muted uppercase tracking-wider text-center">Due this week</th>
             <th className="px-3 py-3 text-2xs font-medium text-text-muted uppercase tracking-wider text-center">Done</th>
             <th className="px-3 py-3 text-2xs font-medium text-text-muted uppercase tracking-wider text-center">Cancelled</th>
-            <th className="px-4 py-3 text-2xs font-medium text-text-muted uppercase tracking-wider min-w-[120px]">Load</th>
+            <th className="px-4 py-3 text-2xs font-medium text-text-muted uppercase tracking-wider min-w-[140px]">
+              Load
+              <span className="block normal-case tracking-normal font-normal text-text-muted/80">
+                Blue pending · Red overdue
+              </span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -179,7 +207,7 @@ function PersonWorkloadTable({
                 />
               </td>
               <td className="px-4 py-3">
-                <WorkloadBar person={person} />
+                <WorkloadBar person={person} maxPending={maxPending} />
               </td>
             </tr>
           ))}
@@ -378,7 +406,6 @@ export default function ReportsPage() {
             departmentId={departmentId}
             start={range.start}
             end={range.end}
-            people={data?.by_assignee ?? []}
             onOpenEvaluation={(id) => {
               setOpenEvaluationId(id);
               setTab('evaluations');
@@ -388,7 +415,7 @@ export default function ReportsPage() {
             <div className="px-6 py-5 border-b border-dark-border">
               <h2 className="text-sm font-medium text-text-primary">Workload by person</h2>
               <p className="text-xs text-text-muted mt-1">
-                Pending tasks per team member — sorted by who has the most open work. Click a number to see the tasks.
+                Pending tasks per team member — Load bar length shows who has the most pending work (blue pending · red overdue). Click a number to see the tasks.
               </p>
             </div>
             <PersonWorkloadTable

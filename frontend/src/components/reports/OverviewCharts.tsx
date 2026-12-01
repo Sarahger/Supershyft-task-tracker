@@ -3,7 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import clsx from 'clsx';
 import { format, parseISO } from 'date-fns';
 import {
-  Bar, BarChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { reportsApi, usersApi } from '../../services/endpoints';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -14,10 +14,19 @@ import {
   LeaveTakenDrawer,
   type LeaveTakenDrawerTarget,
 } from './LeaveTakenDrawer';
-import type { ReportAnalytics, ReportAssigneeStats, ReportLeaveBalance } from '../../types';
+import type { ReportAnalytics, ReportLeaveBalance } from '../../types';
 
-function periodLabel(start: string) {
-  return format(parseISO(start), 'MMM yyyy');
+function periodLabel(start: string, end?: string) {
+  const from = parseISO(start);
+  if (!end) return format(from, 'MMM d');
+  const to = parseISO(end);
+  if (format(from, 'yyyy-MM') === format(to, 'yyyy-MM') && from.getDate() === 1 && to.getDate() >= 28) {
+    return format(from, 'MMM yyyy');
+  }
+  if (format(from, 'MMM yyyy') === format(to, 'MMM yyyy')) {
+    return `${format(from, 'MMM d')}–${format(to, 'd')}`;
+  }
+  return `${format(from, 'MMM d')} – ${format(to, 'MMM d')}`;
 }
 
 function ChartCard({
@@ -61,13 +70,11 @@ export function OverviewCharts({
   departmentId,
   start,
   end,
-  people,
   onOpenEvaluation,
 }: {
   departmentId?: number;
   start: string;
   end: string;
-  people: ReportAssigneeStats[];
   onOpenEvaluation: (evaluationId: number) => void;
 }) {
   const { theme } = useTheme();
@@ -97,9 +104,6 @@ export function OverviewCharts({
       </div>
       <div className="lg:col-span-9 lg:min-h-[360px]">
         <AnnualLeavesCard />
-      </div>
-      <div className="lg:col-span-12">
-        <PendingWorkChart people={people} chartTheme={chartTheme} />
       </div>
     </div>
   );
@@ -309,63 +313,6 @@ function chartFirstName(name: string, taken: Map<string, number>) {
   return last ? `${first} ${last[0]}` : first;
 }
 
-function PendingWorkChart({
-  people,
-  chartTheme,
-}: {
-  people: ReportAssigneeStats[];
-  chartTheme: ReturnType<typeof getChartTheme>;
-}) {
-  const ranked = people
-    .filter((person) => person.pending > 0)
-    .slice()
-    .sort((a, b) => b.pending - a.pending || a.name.localeCompare(b.name));
-  const firstCounts = new Map<string, number>();
-  ranked.forEach((person) => {
-    const first = person.name.trim().split(/\s+/)[0] || person.name;
-    firstCounts.set(first, (firstCounts.get(first) ?? 0) + 1);
-  });
-  const rows = ranked.map((person) => ({
-    name: chartFirstName(person.name, firstCounts),
-    fullName: person.name,
-    pending: Math.max(0, person.pending - person.overdue),
-    overdue: person.overdue,
-  }));
-  return (
-    <ChartCard title="Who has the most pending work?" description="Blue = pending · Red segment = overdue within pending">
-      {rows.length === 0 ? <EmptyChart text="Nobody has pending work." /> : (
-        <ResponsiveContainer width="100%" height={280}>
-          <BarChart data={rows} margin={{ left: 0, right: 8, top: 8 }}>
-            <XAxis dataKey="name" tick={{ fill: chartTheme.axisTick, fontSize: 12 }} axisLine={{ stroke: chartTheme.axisLine }} tickLine={false} />
-            <YAxis allowDecimals={false} tick={{ fill: chartTheme.axisTick, fontSize: 11 }} axisLine={false} tickLine={false} width={32} />
-            <Tooltip
-              contentStyle={chartTheme.tooltip}
-              cursor={{ fill: chartTheme.cursor }}
-              content={({ active, payload }) => {
-                if (!active || !payload?.length) return null;
-                const row = payload[0].payload as { fullName: string; pending: number; overdue: number };
-                return (
-                  <div style={chartTheme.tooltip} className="px-3 py-2">
-                    <p>{row.fullName}</p>
-                    <p>Pending {row.pending + row.overdue}</p>
-                    <p>Overdue {row.overdue}</p>
-                  </div>
-                );
-              }}
-            />
-            <Legend
-              iconType="square"
-              formatter={(value) => <span style={{ color: chartTheme.axisTick }}>{value}</span>}
-            />
-            <Bar dataKey="pending" name="Pending" stackId="work" fill="#3b82f6" maxBarSize={56} />
-            <Bar dataKey="overdue" name="Overdue" stackId="work" fill="#ef4444" maxBarSize={56} radius={[4, 4, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      )}
-    </ChartCard>
-  );
-}
-
 function PerformersChart({
   data,
   chartTheme,
@@ -383,14 +330,14 @@ function PerformersChart({
   const rows = data.top_performers.map((row) => ({
     ...row,
     shortName: chartFirstName(row.name, firstCounts),
-    label: `${row.name} · ${periodLabel(row.period_start)} avg`,
+    label: `${row.name} · ${periodLabel(row.period_start, row.period_end)}`,
   }));
   return (
     <ChartCard
       title="Top-Performing Employees"
-      description="Monthly avg of finalized scores."
+      description="Finalized scores covering this week (week, bi/tri-week, or month)."
     >
-      {rows.length === 0 ? <EmptyChart text="No finalized evaluations for this period." /> : (
+      {rows.length === 0 ? <EmptyChart text="No finalized evaluations for this week." /> : (
         <ResponsiveContainer width="100%" height="100%" minHeight={240}>
           <BarChart data={rows} margin={{ left: 0, right: 8, top: 8, bottom: 4 }}>
             <XAxis
@@ -413,9 +360,8 @@ function PerformersChart({
               cursor={{ fill: chartTheme.cursor }}
               formatter={(value, _name, item) => {
                 const row = item.payload as typeof rows[number];
-                const count = row.evaluation_count ?? 1;
                 return [
-                  `${value}/100 · ${periodLabel(row.period_start)} avg (${count} period${count === 1 ? '' : 's'})`,
+                  `${value}/100 · ${periodLabel(row.period_start, row.period_end)}`,
                   row.name,
                 ];
               }}

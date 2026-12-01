@@ -118,19 +118,22 @@ def _status_counts(tasks: list[Task]) -> list[dict]:
 
 
 def _top_performers(db: Session, start: date, end: date, department_id: int | None) -> list[dict]:
-    """Rank by monthly average of submitted period scores (latest month in range)."""
+    """Rank by submitted scorecards whose period overlaps the selected range.
+
+    Weekly, bi/tri-week, and monthly evaluations are all eligible when they
+    cover any day of the selected week/range.
+    """
     rows = (
         db.query(EmployeeEvaluation)
         .options(joinedload(EmployeeEvaluation.employee).joinedload(User.departments))
         .filter(EmployeeEvaluation.status == "submitted")
         .all()
     )
-    # user_id -> month_start -> list of submitted evals
-    by_user_month: dict[int, dict[date, list[EmployeeEvaluation]]] = {}
+    by_user: dict[int, list[EmployeeEvaluation]] = {}
     for row in rows:
-        month_start = row.period_start.replace(day=1)
-        month_end = _month_end(month_start)
-        if month_start > end or month_end < start:
+        period_end = row.period_end or _month_end(row.period_start)
+        # Keep evals that overlap the selected week/range (not merely the calendar month).
+        if row.period_start > end or period_end < start:
             continue
         employee = row.employee
         if employee is None or employee.status != "active":
@@ -139,25 +142,24 @@ def _top_performers(db: Session, start: date, end: date, department_id: int | No
             continue
         if row.overall_score is None:
             continue
-        by_user_month.setdefault(row.user_id, {}).setdefault(month_start, []).append(row)
+        by_user.setdefault(row.user_id, []).append(row)
 
     ranked = []
-    for user_id, months in by_user_month.items():
-        latest_month = max(months.keys())
-        month_rows = months[latest_month]
-        avg = round(sum(r.overall_score for r in month_rows) / len(month_rows), 2)
-        # Prefer the latest period eval id for deep-link into the Evaluations tab.
-        anchor = max(month_rows, key=lambda r: (r.period_start, r.id))
+    for user_id, evals in by_user.items():
+        avg = round(sum(r.overall_score for r in evals) / len(evals), 2)
+        # Prefer the latest overlapping period for deep-link into the Evaluations tab.
+        anchor = max(evals, key=lambda r: (r.period_start, r.id))
         employee = anchor.employee
+        anchor_end = anchor.period_end or _month_end(anchor.period_start)
         ranked.append(
             {
                 "user_id": user_id,
                 "evaluation_id": anchor.id,
                 "name": employee.full_name if employee else "Unknown",
                 "score": avg,
-                "period_start": latest_month.isoformat(),
-                "period_end": _month_end(latest_month).isoformat(),
-                "evaluation_count": len(month_rows),
+                "period_start": anchor.period_start.isoformat(),
+                "period_end": anchor_end.isoformat(),
+                "evaluation_count": len(evals),
             }
         )
     ranked.sort(key=lambda item: (-(item["score"] or 0), item["name"]))
