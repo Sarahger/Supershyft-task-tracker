@@ -144,7 +144,9 @@ class TaskRepository(BaseRepository):
         )
         filters = filters or {}
 
-        if filters.get("archived") is True:
+        if filters.get("include_archived"):
+            pass  # active + archived (used for completed/cancelled history)
+        elif filters.get("archived") is True:
             query = query.filter(Task.is_archived == True)
         else:
             query = query.filter(Task.is_archived == False)
@@ -189,6 +191,12 @@ class TaskRepository(BaseRepository):
             if isinstance(due_before, str):
                 due_before = datetime.fromisoformat(due_before.replace("Z", "+00:00"))
             query = query.filter(Task.due_date <= due_before)
+        if updated_after := filters.get("updated_after"):
+            if isinstance(updated_after, str):
+                updated_after = datetime.fromisoformat(updated_after.replace("Z", "+00:00"))
+            # Prefer completion/archive timestamps so resolved history matches calendar months.
+            activity_at = func.coalesce(Task.completed_at, Task.deleted_at, Task.updated_at)
+            query = query.filter(activity_at >= updated_after)
         if search := filters.get("search"):
             term = f"%{search}%"
             if filters.get("archived") is True:
@@ -214,7 +222,10 @@ class TaskRepository(BaseRepository):
         sort_order = filters.get("sort_order", "desc")
         if filters.get("archived") is True and sort_by == "updated_at":
             sort_by = "deleted_at"
-        sort_col = getattr(Task, sort_by, Task.updated_at)
+        if sort_by == "completed_at":
+            sort_col = func.coalesce(Task.completed_at, Task.deleted_at, Task.updated_at)
+        else:
+            sort_col = getattr(Task, sort_by, Task.updated_at)
         query = query.order_by(sort_col.desc() if sort_order == "desc" else sort_col.asc())
 
         total = query.count()

@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, lazy, Suspense, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { startOfMonth, endOfMonth, startOfWeek, endOfWeek } from 'date-fns';
+import { startOfMonth, endOfMonth, startOfWeek, endOfWeek, subMonths } from 'date-fns';
 import { tasksApi, usersApi, departmentsApi } from '../../services/endpoints';
 import { useTaskDrawer } from '../../contexts/TaskDrawerContext';
 import { useIsMobile } from '../../hooks/useMediaQuery';
@@ -10,6 +10,7 @@ import { TaskDatabase, TaskDatabaseSkeleton, useColumnVisibility, type SortField
 import { TaskToolbar, SavedFiltersBar, type GroupBy, type ViewMode } from './TaskToolbar';
 import { MobileTaskToolbar } from './MobileTaskToolbar';
 import { MobileTasksView } from './MobileTasksView';
+import { CompletedTasksList } from './CompletedTasksList';
 import { groupTasksByDueSections } from './TaskCard';
 import { FloatingActionButton } from '../layout/FloatingActionButton';
 import { EmptyState } from '../ui/Skeleton';
@@ -153,6 +154,11 @@ export function TasksWorkspace({
   }, [calendarWeek]);
 
   const selectedDepartmentId = typeof deptTab === 'number' ? deptTab : undefined;
+  const isResolvedHistoryView = statusFilter === 'completed' || statusFilter === 'cancelled';
+  const resolvedHistoryAfter = useMemo(() => {
+    if (!isResolvedHistoryView) return undefined;
+    return subMonths(new Date(), 6).toISOString();
+  }, [isResolvedHistoryView, statusFilter]);
 
   const sharedListFilters = useMemo(() => ({
     search: search || undefined,
@@ -163,6 +169,17 @@ export function TasksWorkspace({
   }), [search, statusFilter, priorityFilter, assigneeFilter, selectedDepartmentId]);
 
   const filters = useMemo(() => {
+    if (isResolvedHistoryView) {
+      return {
+        ...sharedListFilters,
+        page: 1,
+        page_size: 500,
+        include_archived: true,
+        updated_after: resolvedHistoryAfter,
+        sort_by: 'completed_at',
+        sort_order: 'desc',
+      };
+    }
     if (viewMode === 'calendar') {
       return {
         ...sharedListFilters,
@@ -196,7 +213,7 @@ export function TasksWorkspace({
       sort_by: sortField,
       sort_order: sortDir,
     };
-  }, [sharedListFilters, viewMode, calendarWindow, weekWindow, page, sortField, sortDir]);
+  }, [sharedListFilters, isResolvedHistoryView, resolvedHistoryAfter, viewMode, calendarWindow, weekWindow, page, sortField, sortDir]);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: [...queryKey, filters, listFilters],
@@ -211,6 +228,14 @@ export function TasksWorkspace({
         if (assigneeFilter) {
           const uid = Number(assigneeFilter);
           filtered = filtered.filter((t) => t.assignees?.some((a) => a.user_id === uid));
+        }
+        if (isResolvedHistoryView && resolvedHistoryAfter) {
+          const cutoff = new Date(resolvedHistoryAfter).getTime();
+          filtered = filtered.filter((t) => {
+            const raw = t.completed_at || t.deleted_at || t.updated_at;
+            const ts = raw ? new Date(raw).getTime() : 0;
+            return Number.isFinite(ts) && ts >= cutoff;
+          });
         }
         return { items: filtered, total: filtered.length, total_pages: 1, page: 1 };
       }
@@ -296,7 +321,7 @@ export function TasksWorkspace({
   const tasks = data?.items || [];
   const displayTasks = tasks;
 
-  const showViewsEffective = showViews;
+  const showViewsEffective = showViews && !isResolvedHistoryView;
   const groups = groupTasks(displayTasks, groupBy);
 
   const statusMutation = useMutation({
@@ -511,6 +536,16 @@ export function TasksWorkspace({
             <button onClick={() => refetch()} className="toolbar-btn mt-2 border border-dark-border">
               Retry
             </button>
+          }
+        />
+      ) : isResolvedHistoryView ? (
+        <CompletedTasksList
+          tasks={displayTasks}
+          onTaskClick={openTask}
+          emptyMessage={
+            statusFilter === 'cancelled'
+              ? 'No cancelled tasks in the last 6 months.'
+              : 'No completed tasks in the last 6 months.'
           }
         />
       ) : !displayTasks.length && viewMode !== 'calendar' && viewMode !== 'weekly' && !isMobile ? (

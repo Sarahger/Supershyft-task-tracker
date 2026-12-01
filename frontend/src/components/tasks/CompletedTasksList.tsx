@@ -9,6 +9,7 @@ import { formatTimeTakenHours } from '../../lib/taskTiming';
 interface CompletedTasksListProps {
   tasks: Task[];
   onTaskClick: (id: number) => void;
+  emptyMessage?: string;
 }
 
 function completionDate(task: Task): Date | null {
@@ -141,13 +142,17 @@ function MonthSection({
   );
 }
 
-export function CompletedTasksList({ tasks, onTaskClick }: CompletedTasksListProps) {
+export function CompletedTasksList({
+  tasks,
+  onTaskClick,
+  emptyMessage = 'No completed tasks yet.',
+}: CompletedTasksListProps) {
   const months = useMemo(() => groupTasksByMonth(tasks), [tasks]);
 
   if (!tasks.length) {
     return (
       <p className="text-sm text-text-muted py-8 text-center">
-        No completed tasks yet.
+        {emptyMessage}
       </p>
     );
   }

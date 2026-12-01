@@ -540,6 +540,8 @@ class TaskService:
             "due_date_locks_at": due_date_locks_at(task.created_at),
             "created_at": task.created_at,
             "updated_at": task.updated_at,
+            "completed_at": task.completed_at,
+            "is_archived": task.is_archived,
         }
 
     def task_to_detail_dict(self, task: Task) -> dict:

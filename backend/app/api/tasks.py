@@ -75,7 +75,9 @@ def list_tasks(
     has_due_date: bool | None = None,
     due_after: datetime | None = None,
     due_before: datetime | None = None,
+    updated_after: datetime | None = None,
     archived: bool | None = None,
+    include_archived: bool | None = None,
     sort_by: str = "updated_at",
     sort_order: str = "desc",
     db: Session = Depends(get_db),
@@ -102,7 +104,9 @@ def list_tasks(
             "has_due_date": has_due_date,
             "due_after": due_after,
             "due_before": due_before,
+            "updated_after": updated_after,
             "archived": archived,
+            "include_archived": include_archived,
             "sort_by": sort_by,
             "sort_order": sort_order,
         }.items()
@@ -110,8 +114,17 @@ def list_tasks(
     }
     skip = (page - 1) * page_size
     tasks, total = repo.get_filtered(skip=skip, limit=page_size, filters=filters)
-    if archived is True:
+    if archived is True and not include_archived:
         items = [service.task_to_deleted_list_dict(t) for t in tasks]
+    elif include_archived:
+        active_ids = [t.id for t in tasks if not t.is_archived]
+        stats = repo.load_list_stats(active_ids) if active_ids else {}
+        items = [
+            service.task_to_deleted_list_dict(t)
+            if t.is_archived
+            else service.task_to_list_dict(t, stats.get(t.id))
+            for t in tasks
+        ]
     else:
         stats = repo.load_list_stats([t.id for t in tasks])
         items = [service.task_to_list_dict(t, stats.get(t.id)) for t in tasks]
