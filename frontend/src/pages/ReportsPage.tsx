@@ -1,12 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { addDays, addMonths, endOfMonth, endOfQuarter, format, parseISO, startOfMonth, startOfQuarter } from 'date-fns';
 import clsx from 'clsx';
 import { reportsApi, departmentsApi } from '../services/endpoints';
-import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Avatar } from '../components/ui/Avatar';
-import { toast } from '../components/ui/Toast';
 import { useAuth } from '../contexts/AuthContext';
 import { canAccessManagerFeatures } from '../lib/roles';
 import { mondayOf } from '../lib/weeklyPlanParse';
@@ -219,10 +217,6 @@ export default function ReportsPage() {
   const [workloadTarget, setWorkloadTarget] = useState<WorkloadDrawerTarget | null>(null);
   const clearOpenedEvaluation = useCallback(() => setOpenEvaluationId(null), []);
 
-  const reportFilters = useMemo(
-    () => ({ department_id: departmentFilter ? Number(departmentFilter) : undefined }),
-    [departmentFilter],
-  );
   const departmentId = departmentFilter ? Number(departmentFilter) : undefined;
 
   const range = useMemo(() => {
@@ -240,6 +234,16 @@ export default function ReportsPage() {
     return { start: iso(startOfMonth(now)), end: iso(endOfMonth(now)) };
   }, [period, customStart, customEnd]);
 
+  const reportFilters = useMemo(
+    () => ({
+      start_date: range.start,
+      // Inclusive end-of-day so the selected last day is not dropped at midnight.
+      end_date: `${range.end}T23:59:59`,
+      department_id: departmentId,
+    }),
+    [range.start, range.end, departmentId],
+  );
+
   const customMaxEnd = useMemo(
     () => iso(addDays(addMonths(parseISO(customStart || iso(new Date())), 3), -1)),
     [customStart],
@@ -249,6 +253,7 @@ export default function ReportsPage() {
     queryKey: ['reports', reportFilters],
     queryFn: () => reportsApi.tasks(reportFilters).then((r) => r.data.data),
     enabled: isManager,
+    placeholderData: keepPreviousData,
   });
 
   const { data: departments } = useQuery({
@@ -256,20 +261,6 @@ export default function ReportsPage() {
     queryFn: () => departmentsApi.list().then((r) => r.data.data),
     enabled: isManager,
   });
-
-  const handleExport = async () => {
-    try {
-      const response = await reportsApi.exportCsv(reportFilters);
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'tasks_report.csv';
-      a.click();
-      toast.success('Report exported');
-    } catch {
-      toast.error('Export failed');
-    }
-  };
 
   const openWorkloadBucket = useCallback((person: ReportAssigneeStats, bucket: WorkloadBucket) => {
     setWorkloadTarget({
@@ -362,7 +353,6 @@ export default function ReportsPage() {
                 />
               </>
             )}
-            <Button variant="secondary" onClick={handleExport}>Export CSV</Button>
           </div>
         }
       />

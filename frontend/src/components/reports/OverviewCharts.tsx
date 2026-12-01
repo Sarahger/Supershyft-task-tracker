@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { format, parseISO } from 'date-fns';
 import {
@@ -81,32 +81,22 @@ export function OverviewCharts({
       ...(departmentId ? { department_id: departmentId } : {}),
     }).then((r) => r.data.data),
     enabled: Boolean(start && end),
+    placeholderData: keepPreviousData,
   });
-
-  if (isLoading) {
-    return (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:min-h-[360px]">
-        <div className="lg:col-span-3 h-72 bg-dark-muted rounded-lg animate-pulse" />
-        <div className="lg:col-span-9 h-72 bg-dark-muted rounded-lg animate-pulse" />
-        <div className="lg:col-span-12 h-72 bg-dark-muted rounded-lg animate-pulse" />
-      </div>
-    );
-  }
-
-  if (isError || !data) {
-    return <p className="text-sm text-text-muted">Could not load report charts.</p>;
-  }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
       <div className="lg:col-span-3 lg:min-h-[360px]">
-        <PerformersChart data={data} chartTheme={chartTheme} onOpen={onOpenEvaluation} />
+        {isLoading ? (
+          <div className="h-full min-h-[280px] bg-dark-muted rounded-lg animate-pulse" />
+        ) : isError || !data ? (
+          <p className="text-sm text-text-muted py-8">Could not load top performers.</p>
+        ) : (
+          <PerformersChart data={data} chartTheme={chartTheme} onOpen={onOpenEvaluation} />
+        )}
       </div>
       <div className="lg:col-span-9 lg:min-h-[360px]">
-        <AnnualLeavesCard
-          rows={data.leave_balances ?? []}
-          analyticsKey={[start, end, departmentId ?? null]}
-        />
+        <AnnualLeavesCard />
       </div>
       <div className="lg:col-span-12">
         <PendingWorkChart people={people} chartTheme={chartTheme} />
@@ -213,35 +203,40 @@ function AssignedLeaveEditor({
   );
 }
 
-function AnnualLeavesCard({
-  rows,
-  analyticsKey,
-}: {
-  rows: ReportLeaveBalance[];
-  analyticsKey: [string, string, number | null];
-}) {
+const LEAVE_BALANCES_QUERY_KEY = ['reports-leave-balances'] as const;
+
+function AnnualLeavesCard() {
   const qc = useQueryClient();
   const [takenTarget, setTakenTarget] = useState<LeaveTakenDrawerTarget | null>(null);
-  const year = rows[0]?.year ?? new Date().getFullYear();
+  const year = new Date().getFullYear();
+
+  // Stable, unfiltered fetch — annual leaves ignore duration and department filters.
+  const { data: rows = [], isLoading, isError } = useQuery({
+    queryKey: LEAVE_BALANCES_QUERY_KEY,
+    queryFn: () =>
+      reportsApi
+        .analytics({
+          start_date: `${year}-01-01`,
+          end_date: `${year}-12-31`,
+        })
+        .then((r) => (r.data.data.leave_balances ?? []) as ReportLeaveBalance[]),
+    staleTime: 60_000,
+  });
+
   const through = rows[0]?.through
     ? format(parseISO(rows[0].through), 'MMM d')
     : null;
+  const displayYear = rows[0]?.year ?? year;
 
   const patchAssigned = (userId: number, assigned: number) => {
-    qc.setQueryData(
-      ['reports-analytics', ...analyticsKey],
-      (current: ReportAnalytics | undefined) => {
-        if (!current?.leave_balances) return current;
-        return {
-          ...current,
-          leave_balances: current.leave_balances.map((row) => {
-            if (row.user_id !== userId) return row;
-            const pending = Math.max(0, Math.round((assigned - row.taken) * 10) / 10);
-            return { ...row, assigned, pending };
-          }),
-        };
-      },
-    );
+    qc.setQueryData(LEAVE_BALANCES_QUERY_KEY, (current: ReportLeaveBalance[] | undefined) => {
+      if (!current) return current;
+      return current.map((row) => {
+        if (row.user_id !== userId) return row;
+        const pending = Math.max(0, Math.round((assigned - row.taken) * 10) / 10);
+        return { ...row, assigned, pending };
+      });
+    });
   };
 
   return (
@@ -250,12 +245,16 @@ function AnnualLeavesCard({
         title="Annual leaves"
         description={
           through
-            ? `${year} allotment · taken through week ending ${through}`
-            : `${year} allotment · taken through the current week`
+            ? `${displayYear} allotment · taken through week ending ${through}`
+            : `${displayYear} allotment · taken through the current week`
         }
         bodyClassName="overflow-y-auto"
       >
-        {rows.length === 0 ? (
+        {isLoading ? (
+          <div className="h-full min-h-[200px] bg-dark-muted rounded-lg animate-pulse" />
+        ) : isError ? (
+          <EmptyChart text="Could not load annual leaves." />
+        ) : rows.length === 0 ? (
           <EmptyChart text="No people to show." />
         ) : (
           <div className="space-y-3 h-full">

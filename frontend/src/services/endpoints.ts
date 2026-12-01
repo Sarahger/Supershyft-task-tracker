@@ -246,8 +246,6 @@ export const dailyUpdatesApi = {
 export const reportsApi = {
   tasks: (filters: Record<string, unknown>) =>
     api.post<APIResponse<TaskReportData>>('/reports/tasks', filters),
-  exportCsv: (filters: Record<string, unknown>) =>
-    api.post('/reports/export/csv', filters, { responseType: 'blob' }),
   analytics: (params: { start_date: string; end_date: string; department_id?: number }) =>
     api.get<APIResponse<import('../types').ReportAnalytics>>('/reports/analytics', { params }),
   workloadTasks: (params: {

@@ -367,6 +367,7 @@ def build_analytics(
         "end_date": end.isoformat(),
         "completion_trend": _completion_trend(tasks, start, end),
         "by_status": _status_counts(tasks),
-        "leave_balances": _leave_balances(db, department_id),
+        # Annual leave is always YTD org-wide — not scoped by report range or department.
+        "leave_balances": _leave_balances(db),
         "top_performers": _top_performers(db, start, end, department_id),
     }
