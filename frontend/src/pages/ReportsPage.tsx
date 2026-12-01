@@ -1,13 +1,18 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { addDays, addMonths, endOfMonth, endOfQuarter, format, parseISO, startOfMonth, startOfQuarter } from 'date-fns';
+import { addDays, format, parseISO } from 'date-fns';
 import clsx from 'clsx';
 import { reportsApi, departmentsApi } from '../services/endpoints';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Avatar } from '../components/ui/Avatar';
 import { useAuth } from '../contexts/AuthContext';
 import { canAccessManagerFeatures } from '../lib/roles';
-import { mondayOf } from '../lib/weeklyPlanParse';
+import {
+  mondayOf,
+  monthKeyFromDate,
+  monthSelectOptions,
+  weeksInMonth,
+} from '../lib/weeklyPlanParse';
 import { OverviewCharts } from '../components/reports/OverviewCharts';
 import { EvaluationsPanel } from '../components/reports/EvaluationsPanel';
 import {
@@ -185,24 +190,13 @@ function PersonWorkloadTable({
 }
 
 type ReportTab = 'overview' | 'evaluations';
-type PeriodPreset = 'week' | 'month' | 'quarter' | 'custom';
 
 function iso(day: Date) {
   return format(day, 'yyyy-MM-dd');
 }
 
-/** Inclusive span of at most one quarter (~3 calendar months). */
-function clampToQuarterSpan(startStr: string, endStr: string): { start: string; end: string } {
-  const start = parseISO(startStr);
-  let end = parseISO(endStr || startStr);
-  if (Number.isNaN(start.getTime())) {
-    const fallback = new Date();
-    return { start: iso(fallback), end: iso(fallback) };
-  }
-  if (Number.isNaN(end.getTime()) || end < start) end = start;
-  const maxEnd = addDays(addMonths(start, 3), -1);
-  if (end > maxEnd) end = maxEnd;
-  return { start: iso(start), end: iso(end) };
+function isoMonday(day: Date = new Date()) {
+  return format(mondayOf(day), 'yyyy-MM-dd');
 }
 
 export default function ReportsPage() {
@@ -210,29 +204,55 @@ export default function ReportsPage() {
   const isManager = canAccessManagerFeatures(user);
   const [tab, setTab] = useState<ReportTab>('overview');
   const [departmentFilter, setDepartmentFilter] = useState('');
-  const [period, setPeriod] = useState<PeriodPreset>('week');
-  const [customStart, setCustomStart] = useState(iso(startOfMonth(new Date())));
-  const [customEnd, setCustomEnd] = useState(iso(endOfMonth(new Date())));
+  const [selectedMonth, setSelectedMonth] = useState(() => monthKeyFromDate());
+  const [weekStart, setWeekStart] = useState(isoMonday());
   const [openEvaluationId, setOpenEvaluationId] = useState<number | null>(null);
   const [workloadTarget, setWorkloadTarget] = useState<WorkloadDrawerTarget | null>(null);
   const clearOpenedEvaluation = useCallback(() => setOpenEvaluationId(null), []);
 
   const departmentId = departmentFilter ? Number(departmentFilter) : undefined;
+  const monthOptions = useMemo(() => monthSelectOptions(), []);
+  const weekOptions = useMemo(() => {
+    const [yearStr, monthStr] = selectedMonth.split('-');
+    const year = Number(yearStr);
+    const monthIndex = Number(monthStr) - 1;
+    if (!Number.isFinite(year) || !Number.isFinite(monthIndex)) return [];
+    return weeksInMonth(year, monthIndex);
+  }, [selectedMonth]);
+
+  // Keep the week select valid when the month changes.
+  useEffect(() => {
+    if (!weekOptions.length) return;
+    if (weekOptions.some((w) => w.monday === weekStart)) return;
+    const todayMonday = isoMonday();
+    const preferred =
+      weekOptions.find((w) => w.monday === todayMonday)?.monday
+      ?? weekOptions[0]?.monday;
+    if (preferred) setWeekStart(preferred);
+  }, [weekOptions, weekStart]);
+
+  const onMonthChange = (monthValue: string) => {
+    setSelectedMonth(monthValue);
+    const [yearStr, monthStr] = monthValue.split('-');
+    const weeks = weeksInMonth(Number(yearStr), Number(monthStr) - 1);
+    if (!weeks.length) return;
+    const todayMonday = isoMonday();
+    const todayMonth = monthKeyFromDate();
+    const nextWeek =
+      monthValue === todayMonth
+        ? (weeks.find((w) => w.monday === todayMonday) ?? weeks[weeks.length - 1])
+        : weeks[0];
+    setWeekStart(nextWeek.monday);
+  };
 
   const range = useMemo(() => {
-    const now = new Date();
-    if (period === 'week') {
-      const start = mondayOf(now);
-      return { start: iso(start), end: iso(addDays(start, 6)) };
+    const selectedWeek = weekOptions.find((w) => w.monday === weekStart) ?? weekOptions[0];
+    if (selectedWeek) {
+      return { start: selectedWeek.monday, end: selectedWeek.end };
     }
-    if (period === 'quarter') {
-      return { start: iso(startOfQuarter(now)), end: iso(endOfQuarter(now)) };
-    }
-    if (period === 'custom') {
-      return clampToQuarterSpan(customStart, customEnd || customStart);
-    }
-    return { start: iso(startOfMonth(now)), end: iso(endOfMonth(now)) };
-  }, [period, customStart, customEnd]);
+    const start = mondayOf(parseISO(weekStart));
+    return { start: iso(start), end: iso(addDays(start, 6)) };
+  }, [weekStart, weekOptions]);
 
   const reportFilters = useMemo(
     () => ({
@@ -242,11 +262,6 @@ export default function ReportsPage() {
       department_id: departmentId,
     }),
     [range.start, range.end, departmentId],
-  );
-
-  const customMaxEnd = useMemo(
-    () => iso(addDays(addMonths(parseISO(customStart || iso(new Date())), 3), -1)),
-    [customStart],
   );
 
   const { data, isLoading } = useQuery({
@@ -312,45 +327,27 @@ export default function ReportsPage() {
               </select>
             )}
             {tab === 'overview' && (
-              <select
-                value={period}
-                onChange={(e) => setPeriod(e.target.value as PeriodPreset)}
-                className="input py-1.5 text-sm w-auto"
-                aria-label="Reporting time frame"
-              >
-                <option value="week">This week</option>
-                <option value="month">This month</option>
-                <option value="quarter">This quarter</option>
-                <option value="custom">Custom range</option>
-              </select>
-            )}
-            {tab === 'overview' && period === 'custom' && (
               <>
-                <input
-                  type="date"
+                <select
+                  value={selectedMonth}
+                  onChange={(e) => onMonthChange(e.target.value)}
                   className="input py-1.5 text-sm w-auto"
-                  value={customStart}
-                  max={customEnd}
-                  onChange={(e) => {
-                    const next = clampToQuarterSpan(e.target.value, customEnd);
-                    setCustomStart(next.start);
-                    setCustomEnd(next.end);
-                  }}
-                  aria-label="Start date"
-                />
-                <input
-                  type="date"
+                  aria-label="Month"
+                >
+                  {monthOptions.map((month) => (
+                    <option key={month.value} value={month.value}>{month.label}</option>
+                  ))}
+                </select>
+                <select
+                  value={weekStart}
+                  onChange={(e) => setWeekStart(e.target.value)}
                   className="input py-1.5 text-sm w-auto"
-                  value={customEnd}
-                  min={customStart}
-                  max={customMaxEnd}
-                  onChange={(e) => {
-                    const next = clampToQuarterSpan(customStart, e.target.value);
-                    setCustomStart(next.start);
-                    setCustomEnd(next.end);
-                  }}
-                  aria-label="End date"
-                />
+                  aria-label="Week of month"
+                >
+                  {weekOptions.map((week) => (
+                    <option key={week.monday} value={week.monday}>{week.label}</option>
+                  ))}
+                </select>
               </>
             )}
           </div>
