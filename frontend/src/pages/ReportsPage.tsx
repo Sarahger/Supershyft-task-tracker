@@ -254,19 +254,18 @@ export default function ReportsPage() {
     return { start: iso(start), end: iso(addDays(start, 6)) };
   }, [weekStart, weekOptions]);
 
-  const reportFilters = useMemo(
+  // Workload / pending-work is a current snapshot — department only.
+  // Week range is applied to top performers via OverviewCharts analytics.
+  const workloadFilters = useMemo(
     () => ({
-      start_date: range.start,
-      // Inclusive end-of-day so the selected last day is not dropped at midnight.
-      end_date: `${range.end}T23:59:59`,
       department_id: departmentId,
     }),
-    [range.start, range.end, departmentId],
+    [departmentId],
   );
 
   const { data, isLoading } = useQuery({
-    queryKey: ['reports', reportFilters],
-    queryFn: () => reportsApi.tasks(reportFilters).then((r) => r.data.data),
+    queryKey: ['reports', workloadFilters],
+    queryFn: () => reportsApi.tasks(workloadFilters).then((r) => r.data.data),
     enabled: isManager,
     placeholderData: keepPreviousData,
   });
