@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import clsx from 'clsx';
+import { Minus, Plus } from 'lucide-react';
 import { usersApi } from '../../services/endpoints';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
@@ -9,6 +11,9 @@ import type { ReportLeaveBalance } from '../../types';
 
 export const LEAVE_BALANCES_QUERY_KEY = ['reports-leave-balances'] as const;
 
+const ASSIGNED_MIN = 0;
+const ASSIGNED_MAX = 365;
+
 function errorMessage(err: unknown, fallback: string) {
   const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
   return typeof detail === 'string' && detail.trim() ? detail : fallback;
@@ -16,8 +21,85 @@ function errorMessage(err: unknown, fallback: string) {
 
 function parseAssigned(value: string): number | null {
   const parsed = Number.parseInt(value, 10);
-  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 365) return null;
+  if (!Number.isFinite(parsed) || parsed < ASSIGNED_MIN || parsed > ASSIGNED_MAX) return null;
   return parsed;
+}
+
+/** Compact [-] value [+] stepper — red decrement / green increment. */
+function LeaveStepper({
+  value,
+  onChange,
+  disabled,
+  invalid,
+  ariaLabel,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  disabled?: boolean;
+  invalid?: boolean;
+  ariaLabel: string;
+}) {
+  const parsed = parseAssigned(value);
+  const numeric = parsed ?? ASSIGNED_MIN;
+
+  const bump = (delta: number) => {
+    const base = parseAssigned(value) ?? 0;
+    onChange(String(Math.min(ASSIGNED_MAX, Math.max(ASSIGNED_MIN, base + delta))));
+  };
+
+  return (
+    <div
+      className={clsx(
+        'inline-flex items-center gap-1 rounded-lg border bg-dark-card p-0.5',
+        invalid ? 'border-red-500/60' : 'border-dark-border',
+      )}
+    >
+      <button
+        type="button"
+        aria-label={`Decrease ${ariaLabel}`}
+        disabled={disabled || numeric <= ASSIGNED_MIN}
+        onClick={() => bump(-1)}
+        className={clsx(
+          'flex h-7 w-7 items-center justify-center rounded-md transition-colors',
+          'bg-red-500/15 text-red-400 hover:bg-red-500/25',
+          'disabled:opacity-40 disabled:hover:bg-red-500/15',
+        )}
+      >
+        <Minus className="h-3.5 w-3.5" strokeWidth={2.5} />
+      </button>
+      <input
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        value={value}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        onChange={(e) => {
+          const raw = e.target.value.replace(/[^\d]/g, '');
+          onChange(raw);
+        }}
+        onBlur={() => {
+          if (value.trim() === '') return;
+          const next = parseAssigned(value);
+          if (next === null) onChange(String(Math.min(ASSIGNED_MAX, Math.max(ASSIGNED_MIN, Number.parseInt(value, 10) || 0))));
+        }}
+        className="w-10 bg-transparent py-1 text-center text-sm tabular-nums text-text-primary outline-none focus:outline-none"
+      />
+      <button
+        type="button"
+        aria-label={`Increase ${ariaLabel}`}
+        disabled={disabled || numeric >= ASSIGNED_MAX}
+        onClick={() => bump(1)}
+        className={clsx(
+          'flex h-7 w-7 items-center justify-center rounded-md transition-colors',
+          'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25',
+          'disabled:opacity-40 disabled:hover:bg-emerald-500/15',
+        )}
+      >
+        <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+      </button>
+    </div>
+  );
 }
 
 export function AssignedLeavesDrawer({
@@ -138,22 +220,17 @@ export function AssignedLeavesDrawer({
           </header>
 
           <div className="flex flex-wrap items-end gap-2">
-            <label className="block min-w-0">
+            <div className="block min-w-0">
               <span className="block text-2xs uppercase tracking-wider text-text-muted mb-1.5">
                 Set all to
               </span>
-              <input
-                type="number"
-                min={0}
-                max={365}
-                inputMode="numeric"
+              <LeaveStepper
                 value={setAllValue}
-                onChange={(e) => setSetAllValue(e.target.value)}
+                onChange={setSetAllValue}
                 disabled={mutation.isPending}
-                className="input py-1.5 text-sm w-24"
-                aria-label="Set all assigned leave days"
+                ariaLabel="Set all assigned leave days"
               />
-            </label>
+            </div>
             <Button
               type="button"
               variant="secondary"
@@ -187,25 +264,15 @@ export function AssignedLeavesDrawer({
                         {row.departments?.length ? row.departments.join(', ') : 'No department'}
                       </p>
                     </div>
-                    <label className="shrink-0">
-                      <span className="sr-only">Assigned leave for {row.name}</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={365}
-                        inputMode="numeric"
-                        value={draft}
-                        disabled={mutation.isPending}
-                        onChange={(e) =>
-                          setDrafts((prev) => ({ ...prev, [row.user_id]: e.target.value }))
-                        }
-                        className={
-                          isInvalid
-                            ? 'input py-1.5 text-sm w-16 text-center tabular-nums border-red-500/60'
-                            : 'input py-1.5 text-sm w-16 text-center tabular-nums'
-                        }
-                      />
-                    </label>
+                    <LeaveStepper
+                      value={draft}
+                      onChange={(next) =>
+                        setDrafts((prev) => ({ ...prev, [row.user_id]: next }))
+                      }
+                      disabled={mutation.isPending}
+                      invalid={isInvalid}
+                      ariaLabel={`Assigned leave for ${row.name}`}
+                    />
                   </li>
                 );
               })}
