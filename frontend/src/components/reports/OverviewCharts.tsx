@@ -178,26 +178,26 @@ function AnnualLeavesCard() {
               {rows.map((row) => (
                 <div
                   key={row.user_id}
-                  className="rounded-lg border border-dark-border bg-surface-subtle px-3 py-2.5 flex items-center gap-2.5 min-w-0"
+                  className="rounded-xl border border-dark-border bg-surface-subtle px-3.5 py-3 flex items-center gap-3 min-w-0"
                 >
-                  <Avatar name={row.name} size="md" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-text-primary truncate" title={row.name}>
+                  <Avatar name={row.name} size="sm" />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <p className="text-xs font-medium text-text-primary truncate leading-tight" title={row.name}>
                       {row.name}
                     </p>
-                    <div className="flex items-baseline gap-2.5 mt-0.5">
-                      <span className="tabular-nums text-sm text-text-muted">
+                    <div className="flex items-center gap-3.5">
+                      <span className="tabular-nums text-xs font-medium text-text-muted">
                         {formatLeaveDays(row.assigned)}
                       </span>
                       <button
                         type="button"
                         title={`View leave dates for ${row.name}`}
                         onClick={() => setTakenTarget({ userId: row.user_id, personName: row.name })}
-                        className="tabular-nums text-base font-semibold metric-amber-strong underline-offset-2 hover:underline rounded px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
+                        className="tabular-nums text-xs font-medium metric-amber-strong underline-offset-2 hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
                       >
                         {formatLeaveDays(row.taken)}
                       </button>
-                      <span className="tabular-nums text-base font-semibold metric-emerald-strong">
+                      <span className="tabular-nums text-xs font-medium metric-emerald-strong">
                         {formatLeaveDays(row.pending)}
                       </span>
                     </div>
