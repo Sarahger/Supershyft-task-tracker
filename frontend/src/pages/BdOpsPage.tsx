@@ -51,7 +51,7 @@ export default function BdOpsPage() {
         subtitle="Leads, partnerships, outreach, and client operations"
       />
 
-      <div className="flex gap-1 border-b border-dark-border mb-5 overflow-x-auto w-full">
+      <div className="mb-5 flex w-full gap-1 overflow-x-auto overflow-y-hidden border-b border-dark-border scrollbar-none">
         {TABS.map((t) => (
           <button
             key={t.id}
