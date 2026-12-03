@@ -131,11 +131,8 @@ export default function AttendanceHrPage() {
   const weekLabel = `${format(weekStart, 'MMM d')} – ${format(addDays(weekStart, 5), 'MMM d')}`;
 
   return (
-    <div
-      className="w-full h-[calc(100dvh-5.25rem)] flex flex-col gap-3 overflow-hidden max-md:h-auto max-md:overflow-visible max-md:pb-8"
-      data-testid="attendance-hr-page"
-    >
-      <header className="shrink-0 flex items-start justify-between gap-3">
+    <div className="w-full pb-4" data-testid="attendance-hr-page">
+      <header className="flex items-start justify-between gap-3 mb-4">
         <div className="min-w-0">
           <button
             type="button"
@@ -164,72 +161,72 @@ export default function AttendanceHrPage() {
         </Button>
       </header>
 
-      <div className="shrink-0">
-        <AttendanceHrStats
-          stats={data?.stats}
-          loading={isLoading}
-          activeKey={statKey}
-          onSelect={setStatKey}
-        />
-      </div>
+      <AttendanceHrStats
+        stats={data?.stats}
+        loading={isLoading}
+        activeKey={statKey}
+        onSelect={setStatKey}
+      />
 
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-text-secondary">
-            {view === 'day' ? 'Day' : 'Week'}
-          </p>
-          <p className="text-sm font-semibold text-text-primary truncate" data-testid="hr-selected-day">
-            {view === 'day' ? dayLabel : weekLabel}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="flex rounded-lg border border-dark-border overflow-hidden bg-dark-card">
-            <button
-              type="button"
-              onClick={() => setView('day')}
-              data-testid="hr-view-day"
-              className={clsx(
-                'px-3 py-2 text-xs font-medium min-h-[36px] transition-colors duration-hover',
-                view === 'day'
-                  ? 'bg-surface-highlight text-text-primary'
-                  : 'text-text-muted hover:text-text-secondary',
-              )}
-            >
-              Day
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('week')}
-              data-testid="hr-view-week"
-              className={clsx(
-                'px-3 py-2 text-xs font-medium min-h-[36px] transition-colors duration-hover',
-                view === 'week'
-                  ? 'bg-surface-highlight text-text-primary'
-                  : 'text-text-muted hover:text-text-secondary',
-              )}
-            >
-              Week
-            </button>
+      <div className="sticky top-0 z-20 mt-6 mb-4 py-3 bg-dark-bg border-b border-dark-border">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-text-secondary">
+              {view === 'day' ? 'Day' : 'Week'}
+            </p>
+            <p className="text-sm font-semibold text-text-primary truncate" data-testid="hr-selected-day">
+              {view === 'day' ? dayLabel : weekLabel}
+            </p>
           </div>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => {
-              setCalendarMonth(selectedDay);
-              setCalendarOpen(true);
-            }}
-            data-testid="hr-open-calendar"
-            aria-label={view === 'day' ? 'Pick a day' : 'Pick a week'}
-          >
-            <CalendarDays className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{view === 'day' ? 'Change day' : 'Change week'}</span>
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="flex rounded-lg border border-dark-border overflow-hidden bg-dark-card">
+              <button
+                type="button"
+                onClick={() => setView('day')}
+                data-testid="hr-view-day"
+                className={clsx(
+                  'px-3 py-2 text-xs font-medium min-h-[36px] transition-colors duration-hover',
+                  view === 'day'
+                    ? 'bg-surface-highlight text-text-primary'
+                    : 'text-text-muted hover:text-text-secondary',
+                )}
+              >
+                Day
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('week')}
+                data-testid="hr-view-week"
+                className={clsx(
+                  'px-3 py-2 text-xs font-medium min-h-[36px] transition-colors duration-hover',
+                  view === 'week'
+                    ? 'bg-surface-highlight text-text-primary'
+                    : 'text-text-muted hover:text-text-secondary',
+                )}
+              >
+                Week
+              </button>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => {
+                setCalendarMonth(selectedDay);
+                setCalendarOpen(true);
+              }}
+              data-testid="hr-open-calendar"
+              aria-label={view === 'day' ? 'Pick a day' : 'Pick a week'}
+            >
+              <CalendarDays className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{view === 'day' ? 'Change day' : 'Change week'}</span>
+            </Button>
+          </div>
         </div>
       </div>
 
-      <section className="flex-1 min-h-0 overflow-y-auto overscroll-contain max-md:flex-none max-md:overflow-visible">
+      <section>
         <h2 className="workspace-section-title">
           Attendance · {view === 'day' ? dayLabel : weekLabel}
         </h2>
