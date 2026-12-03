@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
-  LayoutList, CheckSquare, BarChart3, Users, Settings, LogOut, Menu, X, Video, NotebookPen, CalendarCheck, Library,
+  LayoutList, CheckSquare, BarChart3, Users, Settings, LogOut, Menu, X, Video, NotebookPen, CalendarCheck, Library, BriefcaseBusiness,
 } from 'lucide-react';
 import { useState } from 'react';
 import clsx from 'clsx';
@@ -12,7 +12,7 @@ import { ThemeToggle } from '../ui/ThemeToggle';
 import { MobileBottomNav } from './MobileBottomNav';
 import { MobileProfileSheet } from './MobileProfileSheet';
 import { MobileMoreSheet } from './MobileMoreSheet';
-import { MANAGER_ACCESS_ROLES } from '../../lib/roles';
+import { canAccessBdOps, MANAGER_ACCESS_ROLES } from '../../lib/roles';
 import { useWorkVaultUnread } from '../../hooks/useWorkVaultUnread';
 import type { User } from '../../types';
 
@@ -22,6 +22,7 @@ const navItems: {
   label: string;
   end?: boolean;
   roles?: User['role'][];
+  requiresBdOps?: boolean;
 }[] = [
   { to: '/', icon: LayoutList, label: 'Tasks', end: true },
   { to: '/my-tasks', icon: CheckSquare, label: 'My Tasks' },
@@ -29,6 +30,7 @@ const navItems: {
   { to: '/work-vault', icon: Library, label: 'Work Vault' },
   { to: '/attendance', icon: CalendarCheck, label: 'Attendance' },
   { to: '/meetings', icon: Video, label: 'Meetings' },
+  { to: '/bd-ops', icon: BriefcaseBusiness, label: 'BD & Ops', requiresBdOps: true },
   { to: '/reports', icon: BarChart3, label: 'Reports', roles: MANAGER_ACCESS_ROLES },
   { to: '/users', icon: Users, label: 'Users', roles: MANAGER_ACCESS_ROLES },
   { to: '/settings', icon: Settings, label: 'Settings' },
@@ -42,9 +44,11 @@ export function AppLayout() {
   const navigate = useNavigate();
   const { data: unreadWorkVault = 0 } = useWorkVaultUnread();
 
-  const visibleNav = navItems.filter(
-    (item) => !item.roles || (user && item.roles.includes(user.role))
-  );
+  const visibleNav = navItems.filter((item) => {
+    if (item.requiresBdOps) return canAccessBdOps(user);
+    if (item.roles) return !!user && item.roles.includes(user.role);
+    return true;
+  });
 
   return (
     <div className="flex h-screen overflow-hidden bg-dark-bg">

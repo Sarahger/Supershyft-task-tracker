@@ -1095,3 +1095,254 @@ export interface WorkVaultPersonFolder {
   count: number;
   has_new: boolean;
 }
+
+/* ── BD & Ops ───────────────────────────────────────────────── */
+
+export type BdLeadStage =
+  | 'new'
+  | 'contacted'
+  | 'interested'
+  | 'qualified'
+  | 'meeting'
+  | 'proposal_sent'
+  | 'negotiation'
+  | 'won'
+  | 'lost'
+  | 'on_hold';
+
+export type BdLeadSource =
+  | 'cold_email'
+  | 'referral'
+  | 'linkedin'
+  | 'website'
+  | 'event'
+  | 'other';
+
+export type BdPriority = 'high' | 'medium' | 'low';
+
+export type BdPartnershipStatus =
+  | 'potential'
+  | 'discussion'
+  | 'agreement_in_progress'
+  | 'active'
+  | 'inactive';
+
+export type BdOpsStage =
+  | 'handoff_pending'
+  | 'onboarding'
+  | 'planning'
+  | 'execution'
+  | 'completed';
+
+export type BdOutreachStatus =
+  | 'sent'
+  | 'delivered'
+  | 'replied'
+  | 'bounced'
+  | 'no_response'
+  | 'follow_up_required';
+
+export interface BdDocument {
+  id: number;
+  entity_type: string;
+  entity_id: number;
+  title?: string | null;
+  filename?: string | null;
+  file_path?: string | null;
+  file_size?: number | null;
+  mime_type?: string | null;
+  url?: string | null;
+  attachment_type: string;
+  work_vault_resource_id?: number | null;
+  uploaded_by?: UserBrief | null;
+  created_at: string;
+}
+
+export interface BdActivityItem {
+  id: number;
+  activity_type: string;
+  description: string;
+  user?: UserBrief | null;
+  created_at: string;
+}
+
+export interface BdLinkedTaskBrief {
+  id: number;
+  title: string;
+  status: string;
+  priority: string;
+  due_date?: string | null;
+  assignees?: {
+    user_id: number;
+    is_completed: boolean;
+    user?: UserBrief | null;
+  }[];
+}
+
+export interface BdLead {
+  id: number;
+  company_name: string;
+  contact_person?: string | null;
+  designation?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  industry?: string | null;
+  lead_source: BdLeadSource | string;
+  owner_id?: number | null;
+  owner?: UserBrief | null;
+  collaborators: UserBrief[];
+  priority: BdPriority | string;
+  stage: BdLeadStage | string;
+  next_follow_up_date?: string | null;
+  notes?: string | null;
+  last_activity_at?: string | null;
+  client_id?: number | null;
+  created_by?: UserBrief | null;
+  created_at: string;
+  updated_at: string;
+  tasks?: BdLinkedTaskBrief[];
+  documents?: BdDocument[];
+  activities?: BdActivityItem[];
+  outreach?: BdOutreachEmail[];
+}
+
+export interface BdPartnership {
+  id: number;
+  organisation_name: string;
+  contact_person?: string | null;
+  contact_details?: string | null;
+  category?: string | null;
+  owner_id?: number | null;
+  owner?: UserBrief | null;
+  collaborators: UserBrief[];
+  status: BdPartnershipStatus | string;
+  agreement_status?: string | null;
+  start_date?: string | null;
+  renewal_date?: string | null;
+  notes?: string | null;
+  created_by?: UserBrief | null;
+  created_at: string;
+  updated_at: string;
+  tasks?: BdLinkedTaskBrief[];
+  documents?: BdDocument[];
+}
+
+export interface BdOpsClient {
+  id: number;
+  client_id: number;
+  lead_id?: number | null;
+  company_name: string;
+  primary_contact?: string | null;
+  contact_email?: string | null;
+  contact_phone?: string | null;
+  stage: BdOpsStage | string;
+  is_delayed: boolean;
+  ops_owner_id?: number | null;
+  ops_owner?: UserBrief | null;
+  bd_owner_id?: number | null;
+  bd_owner?: UserBrief | null;
+  agreed_service?: string | null;
+  commercial_notes?: string | null;
+  expected_start_date?: string | null;
+  start_date?: string | null;
+  special_requirements?: string | null;
+  handoff_status: string;
+  issue_status?: string | null;
+  notes?: string | null;
+  pending_tasks: number;
+  created_at: string;
+  updated_at: string;
+  tasks?: BdLinkedTaskBrief[];
+  documents?: BdDocument[];
+}
+
+export interface BdOutreachEmail {
+  id: number;
+  lead_id?: number | null;
+  company_name?: string | null;
+  contact_name?: string | null;
+  sender_user_id?: number | null;
+  sender?: UserBrief | null;
+  recipient: string;
+  subject: string;
+  sent_at: string;
+  status: BdOutreachStatus | string;
+  direction: string;
+  is_positive_reply: boolean;
+  provider?: string | null;
+  notes?: string | null;
+  created_at: string;
+}
+
+export interface BdFollowup {
+  id: number;
+  lead_id?: number | null;
+  outreach_email_id?: number | null;
+  company_name?: string | null;
+  contact_name?: string | null;
+  assigned_user_id?: number | null;
+  assigned_user?: UserBrief | null;
+  last_contact_date?: string | null;
+  next_follow_up_date?: string | null;
+  status: string;
+  notes?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BdOverviewSnapshot {
+  active_leads: number;
+  active_partnerships: number;
+  leads_in_negotiation: number;
+  emails_sent_today: number;
+  meetings_today: number;
+  followups_due: number;
+}
+
+export interface BdOverviewTeamRow {
+  user: UserBrief | null;
+  active_leads_assigned: number;
+  tasks_due_today: number;
+  meetings_today: number;
+}
+
+export interface BdNeedsAttentionItem {
+  type: string;
+  label: string;
+  entity_type: string;
+  entity_id: number;
+  link: string;
+}
+
+export interface BdOverviewData {
+  snapshot: BdOverviewSnapshot;
+  team_activity: BdOverviewTeamRow[];
+  needs_attention: BdNeedsAttentionItem[];
+}
+
+export interface BdOutreachSnapshot {
+  emails_sent_today: number;
+  emails_sent_this_month: number;
+  replies_received: number;
+  positive_responses: number;
+  followups_pending: number;
+}
+
+export interface BdOpsSnapshot {
+  active_clients: number;
+  onboarding: number;
+  in_execution: number;
+  delayed_pending: number;
+}
+
+export interface BdEmailConnectionStatus {
+  connected: boolean;
+  connections: {
+    id: number;
+    provider: string;
+    account_email: string;
+    connection_status: string;
+    is_shared_inbox: boolean;
+  }[];
+  message: string;
+}

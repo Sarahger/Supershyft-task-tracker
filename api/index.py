@@ -32,10 +32,12 @@ def _bootstrap_database() -> None:
         Base.metadata.create_all(bind=engine)
         run_lightweight_migrations(engine)
         from app.db.database import SessionLocal
+        from app.services.bd_ops_access import ensure_bd_department
         from app.services.meet_pool_service import seed_meet_pool
 
         db = SessionLocal()
         try:
+            ensure_bd_department(db)
             seed_meet_pool(db)
             from app.services.task_cleanup import maybe_run_task_retention_cleanup
 

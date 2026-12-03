@@ -41,7 +41,7 @@ def seed():
     now = datetime.now(timezone.utc)
 
     # Departments
-    dept_names = ["Technology", "Product", "Design", "Marketing", "Sales", "Operations", "Finance", "HR"]
+    dept_names = ["Technology", "Product", "Design", "Marketing", "Sales", "BD", "Operations", "Finance", "HR"]
     departments = {}
     for name in dept_names:
         d = Department(name=name, description=f"{name} department")

@@ -85,6 +85,8 @@ class NotificationType(str, Enum):
     DEPENDENCY_UPDATED = "dependency_updated"
     TASK_CALL = "task_call"
     ANNOUNCEMENT_MENTION = "announcement_mention"
+    BD_HANDOFF = "bd_handoff"
+    BD_FOLLOWUP = "bd_followup"
 
 
 class MeetingLogType(str, Enum):
@@ -200,3 +202,74 @@ WORK_VAULT_ALLOWED_EXTENSIONS = {
     ".txt", ".md", ".csv", ".json", ".xml", ".yml", ".yaml",
     ".html", ".css", ".js", ".ts", ".tsx", ".jsx", ".py", ".sql",
 }
+
+# BD & Ops
+BD_DEPARTMENT_NAME = "BD"
+OPERATIONS_DEPARTMENT_NAME = "Operations"
+
+BD_LEAD_STAGES = (
+    "new",
+    "contacted",
+    "interested",
+    "qualified",
+    "meeting",
+    "proposal_sent",
+    "negotiation",
+    "won",
+    "lost",
+    "on_hold",
+)
+
+BD_ACTIVE_LEAD_STAGES = (
+    "new",
+    "contacted",
+    "interested",
+    "qualified",
+    "meeting",
+    "proposal_sent",
+    "negotiation",
+)
+
+BD_LEAD_SOURCES = (
+    "cold_email",
+    "referral",
+    "linkedin",
+    "website",
+    "event",
+    "other",
+)
+
+BD_PRIORITIES = ("high", "medium", "low")
+
+BD_PARTNERSHIP_STATUSES = (
+    "potential",
+    "discussion",
+    "agreement_in_progress",
+    "active",
+    "inactive",
+)
+
+BD_OPS_STAGES = (
+    "handoff_pending",
+    "onboarding",
+    "planning",
+    "execution",
+    "completed",
+)
+
+BD_HANDOFF_STATUSES = ("pending_ack", "acknowledged")
+
+BD_OUTREACH_STATUSES = (
+    "sent",
+    "delivered",
+    "replied",
+    "bounced",
+    "no_response",
+    "follow_up_required",
+)
+
+BD_FOLLOWUP_STATUSES = ("pending", "completed", "rescheduled")
+
+BD_ISSUE_STATUSES = ("open", "in_progress", "resolved")
+
+BD_DOCUMENT_ENTITY_TYPES = ("lead", "partnership", "ops_client")

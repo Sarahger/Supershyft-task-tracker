@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import announcements, attendance, auth, clients, cron, custom_fields, daily_updates, dashboard, departments, meetings, reports, tasks, telegram, users, weekly_updates, work_vault
+from app.api import announcements, attendance, auth, bd_ops, clients, cron, custom_fields, daily_updates, dashboard, departments, meetings, reports, tasks, telegram, users, weekly_updates, work_vault
 from app.core.config import settings
 from app.db.base import Base
 from app.db.database import engine
@@ -24,11 +24,13 @@ async def lifespan(app: FastAPI):
         run_lightweight_migrations(engine)
         try:
             from app.db.database import SessionLocal
+            from app.services.bd_ops_access import ensure_bd_department
             from app.services.meet_pool_service import seed_meet_pool
             from app.services.task_cleanup import maybe_run_task_retention_cleanup
 
             db = SessionLocal()
             try:
+                ensure_bd_department(db)
                 seed_meet_pool(db)
                 maybe_run_task_retention_cleanup(db, force=True)
             finally:
@@ -90,6 +92,7 @@ app.include_router(work_vault.router, prefix="/api")
 app.include_router(attendance.router, prefix="/api")
 app.include_router(cron.router, prefix="/api")
 app.include_router(telegram.router, prefix="/api")
+app.include_router(bd_ops.router, prefix="/api")
 
 # AI Task Assistant plugin (disabled — see backend/app/plugins/ locally)
 # if settings.AI_ASSISTANT_ENABLED:

@@ -1,8 +1,8 @@
 import { useNavigate, useLocation } from 'react-router-dom';
-import { BarChart3, Users, Settings } from 'lucide-react';
+import { BarChart3, Users, Settings, BriefcaseBusiness } from 'lucide-react';
 import clsx from 'clsx';
 import { useAuth } from '../../contexts/AuthContext';
-import { MANAGER_ACCESS_ROLES } from '../../lib/roles';
+import { canAccessBdOps, MANAGER_ACCESS_ROLES } from '../../lib/roles';
 import { BottomSheet } from '../ui/BottomSheet';
 import type { User } from '../../types';
 
@@ -16,7 +16,9 @@ const moreItems: {
   icon: typeof BarChart3;
   label: string;
   roles?: User['role'][];
+  requiresBdOps?: boolean;
 }[] = [
+  { to: '/bd-ops', icon: BriefcaseBusiness, label: 'BD & Ops', requiresBdOps: true },
   { to: '/reports', icon: BarChart3, label: 'Reports', roles: MANAGER_ACCESS_ROLES },
   { to: '/users', icon: Users, label: 'Users', roles: MANAGER_ACCESS_ROLES },
   { to: '/settings', icon: Settings, label: 'Settings' },
@@ -27,9 +29,11 @@ export function MobileMoreSheet({ isOpen, onClose }: MobileMoreSheetProps) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const visible = moreItems.filter(
-    (item) => !item.roles || (user && item.roles.includes(user.role)),
-  );
+  const visible = moreItems.filter((item) => {
+    if (item.requiresBdOps) return canAccessBdOps(user);
+    if (item.roles) return !!user && item.roles.includes(user.role);
+    return true;
+  });
 
   const go = (path: string) => {
     onClose();

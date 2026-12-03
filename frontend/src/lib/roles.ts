@@ -2,8 +2,18 @@ import type { User } from '../types';
 
 export const MANAGER_ACCESS_ROLES: User['role'][] = ['administrator', 'manager'];
 
+export const BD_OPS_DEPARTMENT_NAMES = ['BD', 'Operations'] as const;
+
 export function canAccessManagerFeatures(user: User | null | undefined): boolean {
   return !!user && MANAGER_ACCESS_ROLES.includes(user.role);
+}
+
+export function canAccessBdOps(user: User | null | undefined): boolean {
+  if (!user) return false;
+  if (MANAGER_ACCESS_ROLES.includes(user.role)) return true;
+  return (user.departments || []).some((d) =>
+    BD_OPS_DEPARTMENT_NAMES.includes(d.name as (typeof BD_OPS_DEPARTMENT_NAMES)[number]),
+  );
 }
 
 export function canAccessAdminFeatures(user: User | null | undefined): boolean {

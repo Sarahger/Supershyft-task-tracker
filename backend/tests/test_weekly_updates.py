@@ -1154,15 +1154,76 @@ def test_current_week_and_next_week_buckets_by_due_date(client, users, db_sessio
     next_ids = {row["task_id"] for row in (data.get("next_week_tasks") or [])}
     by_title = {t.title: t.id for t in tasks}
     if data.get("working_week_ended"):
+        # Unfinished this-week work stays on Current Week as CF after Friday.
+        assert by_title["Due current week"] in current_ids
+        assert by_title["Carried from prior week"] in current_ids
         assert by_title["Due next week"] in next_ids
-        assert by_title["Due current week"] in next_ids
-        assert by_title["Carried from prior week"] in next_ids
-        assert current_ids == set()
+        assert by_title["Due current week"] not in next_ids
     else:
         assert by_title["Due current week"] in current_ids
         assert by_title["Carried from prior week"] in current_ids
         assert by_title["Due next week"] in next_ids
         assert by_title["Due next week"] not in current_ids
+
+
+def test_upcoming_week_hides_current_week_tasks_until_weekend(client, users, db_session):
+    """Upcoming week shows only its own dues mid-week; CF waits until prior week ends."""
+    emp = users["employee"]
+    monday = writable_period_start()
+    upcoming = monday + timedelta(days=7)
+    current_due = monday + timedelta(days=2)
+    next_due = upcoming + timedelta(days=1)
+    older_due = monday - timedelta(days=3)
+    tasks = []
+    for title, due in (
+        ("Still due this week", current_due),
+        ("Planned for next week", next_due),
+        ("Already overdue prior week", older_due),
+    ):
+        task = Task(
+            title=title,
+            status="in_progress",
+            priority="medium",
+            estimated_hours=2,
+            created_by_id=emp.id,
+            due_date=due_at_noon(due),
+            original_due_date=due_at_noon(due),
+        )
+        task.assignees.append(TaskAssignee(user_id=emp.id))
+        tasks.append(task)
+    db_session.add_all(tasks)
+    db_session.commit()
+    by_title = {t.title: t.id for t in tasks}
+
+    res = client.get(
+        "/api/weekly-updates/carry-forward",
+        params={"week_start": upcoming.isoformat()},
+        headers=auth_header(emp),
+    )
+    assert res.status_code == 200
+    data = res.json()["data"]
+    current_ids = {row["task_id"] for row in (data.get("current_week_tasks") or [])}
+    next_ids = {row["task_id"] for row in (data.get("next_week_tasks") or [])}
+    cf_ids = {
+        row["task_id"]
+        for row in (data.get("current_week_tasks") or [])
+        if row.get("is_carried_forward")
+    }
+
+    # Task actually due in the upcoming week always shows there (not CF).
+    assert by_title["Planned for next week"] in current_ids
+    assert by_title["Planned for next week"] not in cf_ids
+
+    prior_ended = working_week_has_ended(monday)
+    if prior_ended:
+        # After the current working week ends, unfinished work rolls into upcoming as CF.
+        assert by_title["Still due this week"] in cf_ids
+        assert by_title["Already overdue prior week"] in cf_ids
+    else:
+        # Mid-week: do not preview current-week incompletes on the upcoming card.
+        assert by_title["Still due this week"] not in current_ids
+        assert by_title["Already overdue prior week"] not in current_ids
+        assert by_title["Still due this week"] not in next_ids
 
 
 def test_delayed_completion_marked_yellow(client, users, db_session):

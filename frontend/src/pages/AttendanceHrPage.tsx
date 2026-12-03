@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, isAfter, startOfDay, startOfWeek, addDays } from 'date-fns';
-import { CalendarDays, Download, X } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Download, X } from 'lucide-react';
 import clsx from 'clsx';
 import { attendanceApi } from '../services/endpoints';
 import { AttendanceHrStats, ATTENDANCE_HR_STAT_LABELS } from '../components/attendance/AttendanceHrStats';
@@ -13,7 +13,6 @@ import { AttendanceEmployeeDrawer } from '../components/attendance/AttendanceEmp
 import { AttendanceCalendar } from '../components/attendance/AttendanceCalendar';
 import { AttendanceMarkModal } from '../components/attendance/AttendanceMarkModal';
 import { isAttendanceHrEditableDay } from '../components/attendance/attendanceUtils';
-import { PageHeader } from '../components/ui/PageHeader';
 import { Button } from '../components/ui/Button';
 import { toast } from '../components/ui/Toast';
 import type { AttendanceStatus, AttendanceTodayStatKey } from '../types';
@@ -132,91 +131,105 @@ export default function AttendanceHrPage() {
   const weekLabel = `${format(weekStart, 'MMM d')} – ${format(addDays(weekStart, 5), 'MMM d')}`;
 
   return (
-    <div className="w-full pb-12" data-testid="attendance-hr-page">
-      <PageHeader
-        title="Attendance — HR"
-        subtitle="Daily and weekly organization overview. Mark or edit attendance for anyone on any past day."
-        onMobileBack={() => navigate('/attendance')}
-        action={
-          <Button
-            variant="secondary"
-            loading={exporting}
-            onClick={handleExport}
-            data-testid="export-csv"
-            className="gap-1.5"
+    <div
+      className="w-full h-[calc(100dvh-5.25rem)] flex flex-col gap-3 overflow-hidden max-md:h-auto max-md:overflow-visible max-md:pb-8"
+      data-testid="attendance-hr-page"
+    >
+      <header className="shrink-0 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <button
+            type="button"
+            onClick={() => navigate('/attendance')}
+            className="md:hidden flex items-center gap-2 -ml-1 mb-2 text-sm text-text-secondary hover:text-text-primary transition-colors min-h-[44px]"
+            aria-label="Go back"
           >
-            <Download className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Export CSV</span>
-          </Button>
-        }
-      />
+            <ArrowLeft className="h-5 w-5 shrink-0" />
+            <span>Back</span>
+          </button>
+          <h1 className="text-xl font-semibold text-text-primary tracking-tight">Attendance — HR</h1>
+          <p className="text-xs text-text-muted mt-0.5 truncate">
+            Daily and weekly overview. Mark or edit for anyone on any past day.
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={exporting}
+          onClick={handleExport}
+          data-testid="export-csv"
+          className="gap-1.5 shrink-0"
+        >
+          <Download className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Export CSV</span>
+        </Button>
+      </header>
 
-      <AttendanceHrStats
-        stats={data?.stats}
-        loading={isLoading}
-        activeKey={statKey}
-        onSelect={setStatKey}
-      />
+      <div className="shrink-0">
+        <AttendanceHrStats
+          stats={data?.stats}
+          loading={isLoading}
+          activeKey={statKey}
+          onSelect={setStatKey}
+        />
+      </div>
 
-      <div className="sticky top-0 z-20 mt-6 mb-4 py-3 bg-dark-bg border-b border-dark-border">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-text-secondary">
-              {view === 'day' ? 'Day' : 'Week'}
-            </p>
-            <p className="text-sm font-semibold text-text-primary truncate" data-testid="hr-selected-day">
-              {view === 'day' ? dayLabel : weekLabel}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="flex rounded-lg border border-dark-border overflow-hidden bg-dark-card">
-              <button
-                type="button"
-                onClick={() => setView('day')}
-                data-testid="hr-view-day"
-                className={clsx(
-                  'px-3 py-2 text-xs font-medium min-h-[36px] transition-colors duration-hover',
-                  view === 'day'
-                    ? 'bg-surface-highlight text-text-primary'
-                    : 'text-text-muted hover:text-text-secondary',
-                )}
-              >
-                Day
-              </button>
-              <button
-                type="button"
-                onClick={() => setView('week')}
-                data-testid="hr-view-week"
-                className={clsx(
-                  'px-3 py-2 text-xs font-medium min-h-[36px] transition-colors duration-hover',
-                  view === 'week'
-                    ? 'bg-surface-highlight text-text-primary'
-                    : 'text-text-muted hover:text-text-secondary',
-                )}
-              >
-                Week
-              </button>
-            </div>
-            <Button
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-text-secondary">
+            {view === 'day' ? 'Day' : 'Week'}
+          </p>
+          <p className="text-sm font-semibold text-text-primary truncate" data-testid="hr-selected-day">
+            {view === 'day' ? dayLabel : weekLabel}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex rounded-lg border border-dark-border overflow-hidden bg-dark-card">
+            <button
               type="button"
-              variant="secondary"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => {
-                setCalendarMonth(selectedDay);
-                setCalendarOpen(true);
-              }}
-              data-testid="hr-open-calendar"
-              aria-label={view === 'day' ? 'Pick a day' : 'Pick a week'}
+              onClick={() => setView('day')}
+              data-testid="hr-view-day"
+              className={clsx(
+                'px-3 py-2 text-xs font-medium min-h-[36px] transition-colors duration-hover',
+                view === 'day'
+                  ? 'bg-surface-highlight text-text-primary'
+                  : 'text-text-muted hover:text-text-secondary',
+              )}
             >
-              <CalendarDays className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{view === 'day' ? 'Change day' : 'Change week'}</span>
-            </Button>
+              Day
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('week')}
+              data-testid="hr-view-week"
+              className={clsx(
+                'px-3 py-2 text-xs font-medium min-h-[36px] transition-colors duration-hover',
+                view === 'week'
+                  ? 'bg-surface-highlight text-text-primary'
+                  : 'text-text-muted hover:text-text-secondary',
+              )}
+            >
+              Week
+            </button>
           </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => {
+              setCalendarMonth(selectedDay);
+              setCalendarOpen(true);
+            }}
+            data-testid="hr-open-calendar"
+            aria-label={view === 'day' ? 'Pick a day' : 'Pick a week'}
+          >
+            <CalendarDays className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{view === 'day' ? 'Change day' : 'Change week'}</span>
+          </Button>
         </div>
       </div>
 
-      <section className="workspace-section !mb-0">
+      <section className="flex-1 min-h-0 overflow-y-auto overscroll-contain max-md:flex-none max-md:overflow-visible">
         <h2 className="workspace-section-title">
           Attendance · {view === 'day' ? dayLabel : weekLabel}
         </h2>

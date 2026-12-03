@@ -1,5 +1,5 @@
 import api from './api';
-import type { Announcement, AnnouncementAttachment, AnnouncementWeek, APIResponse, DashboardData, NotificationPreferences, PaginatedResponse, SearchResults, Task, TaskAttachment, TaskDeadlineRevision, TaskReportData, TelegramLinkCode, TelegramStatus, User, UserProfile, WeeklyLeaveContext, WeeklyOverview, WeeklyReport, WeeklySuggestions, WeeklyUserHistory, WorkVaultFacets, WorkVaultPersonFolder, WorkVaultResource, WorkVaultTitleFolder } from '../types';
+import type { Announcement, AnnouncementAttachment, AnnouncementWeek, APIResponse, BdEmailConnectionStatus, BdFollowup, BdLead, BdOpsClient, BdOpsSnapshot, BdOutreachEmail, BdOutreachSnapshot, BdOverviewData, BdPartnership, DashboardData, NotificationPreferences, PaginatedResponse, SearchResults, Task, TaskAttachment, TaskDeadlineRevision, TaskReportData, TelegramLinkCode, TelegramStatus, User, UserProfile, WeeklyLeaveContext, WeeklyOverview, WeeklyReport, WeeklySuggestions, WeeklyUserHistory, WorkVaultFacets, WorkVaultPersonFolder, WorkVaultResource, WorkVaultTitleFolder } from '../types';
 
 export const authApi = {
   requestOtp: (email: string) =>
@@ -384,4 +384,77 @@ export const workVaultApi = {
   },
   fileBlob: (id: number) =>
     api.get(`/work-vault/resources/${id}/download`, { responseType: 'blob' }),
+};
+
+export const bdOpsApi = {
+  access: () => api.get<APIResponse<{ allowed: boolean }>>('/bd-ops/access'),
+  overview: () => api.get<APIResponse<BdOverviewData>>('/bd-ops/overview'),
+
+  listLeads: (params?: Record<string, unknown>) =>
+    api.get<APIResponse<BdLead[]>>('/bd-ops/leads', { params }),
+  checkDuplicates: (params: { company_name: string; email?: string; contact_person?: string }) =>
+    api.get<APIResponse<BdLead[]>>('/bd-ops/leads/check-duplicates', { params }),
+  getLead: (id: number) => api.get<APIResponse<BdLead>>(`/bd-ops/leads/${id}`),
+  createLead: (data: Record<string, unknown>) =>
+    api.post<APIResponse<BdLead | { duplicates: BdLead[] }>>('/bd-ops/leads', data),
+  updateLead: (id: number, data: Record<string, unknown>) =>
+    api.put<APIResponse<BdLead>>(`/bd-ops/leads/${id}`, data),
+  updateLeadStage: (id: number, stage: string) =>
+    api.patch<APIResponse<BdLead>>(`/bd-ops/leads/${id}/stage`, { stage }),
+  deleteLead: (id: number) => api.delete<APIResponse<null>>(`/bd-ops/leads/${id}`),
+  createLeadTask: (id: number, data: Record<string, unknown>) =>
+    api.post<APIResponse<Task>>(`/bd-ops/leads/${id}/tasks`, data),
+
+  listPartnerships: (params?: Record<string, unknown>) =>
+    api.get<APIResponse<BdPartnership[]>>('/bd-ops/partnerships', { params }),
+  getPartnership: (id: number) =>
+    api.get<APIResponse<BdPartnership>>(`/bd-ops/partnerships/${id}`),
+  createPartnership: (data: Record<string, unknown>) =>
+    api.post<APIResponse<BdPartnership>>('/bd-ops/partnerships', data),
+  updatePartnership: (id: number, data: Record<string, unknown>) =>
+    api.put<APIResponse<BdPartnership>>(`/bd-ops/partnerships/${id}`, data),
+  deletePartnership: (id: number) =>
+    api.delete<APIResponse<null>>(`/bd-ops/partnerships/${id}`),
+  createPartnershipTask: (id: number, data: Record<string, unknown>) =>
+    api.post<APIResponse<Task>>(`/bd-ops/partnerships/${id}/tasks`, data),
+
+  uploadDocument: (entityType: string, entityId: number, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post(`/bd-ops/documents/${entityType}/${entityId}`, form);
+  },
+  linkDocument: (entityType: string, entityId: number, data: Record<string, unknown>) =>
+    api.post(`/bd-ops/documents/${entityType}/${entityId}/link`, data),
+  deleteDocument: (id: number) => api.delete(`/bd-ops/documents/${id}`),
+
+  outreachSnapshot: () =>
+    api.get<APIResponse<BdOutreachSnapshot>>('/bd-ops/outreach/snapshot'),
+  outreachConnection: () =>
+    api.get<APIResponse<BdEmailConnectionStatus>>('/bd-ops/outreach/connection'),
+  listOutreachEmails: (params?: Record<string, unknown>) =>
+    api.get<APIResponse<BdOutreachEmail[]>>('/bd-ops/outreach/emails', { params }),
+  createOutreachEmail: (data: Record<string, unknown>) =>
+    api.post<APIResponse<BdOutreachEmail>>('/bd-ops/outreach/emails', data),
+  updateOutreachEmail: (id: number, data: Record<string, unknown>) =>
+    api.patch<APIResponse<BdOutreachEmail>>(`/bd-ops/outreach/emails/${id}`, data),
+  listFollowups: (params?: Record<string, unknown>) =>
+    api.get<APIResponse<BdFollowup[]>>('/bd-ops/outreach/followups', { params }),
+  createFollowup: (data: Record<string, unknown>) =>
+    api.post<APIResponse<BdFollowup>>('/bd-ops/outreach/followups', data),
+  updateFollowup: (id: number, data: Record<string, unknown>) =>
+    api.patch<APIResponse<BdFollowup>>(`/bd-ops/outreach/followups/${id}`, data),
+
+  opsSnapshot: () => api.get<APIResponse<BdOpsSnapshot>>('/bd-ops/operations/snapshot'),
+  listOpsClients: (params?: Record<string, unknown>) =>
+    api.get<APIResponse<BdOpsClient[]>>('/bd-ops/operations/clients', { params }),
+  getOpsClient: (id: number) =>
+    api.get<APIResponse<BdOpsClient>>(`/bd-ops/operations/clients/${id}`),
+  initiateHandoff: (data: Record<string, unknown>) =>
+    api.post<APIResponse<BdOpsClient>>('/bd-ops/operations/handoff', data),
+  updateOpsClient: (id: number, data: Record<string, unknown>) =>
+    api.put<APIResponse<BdOpsClient>>(`/bd-ops/operations/clients/${id}`, data),
+  acknowledgeHandoff: (id: number) =>
+    api.post<APIResponse<BdOpsClient>>(`/bd-ops/operations/clients/${id}/acknowledge`),
+  createOpsTask: (id: number, data: Record<string, unknown>) =>
+    api.post<APIResponse<Task>>(`/bd-ops/operations/clients/${id}/tasks`, data),
 };

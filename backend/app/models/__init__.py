@@ -923,3 +923,21 @@ class EmployeeEvaluationRevision(Base):
 
     evaluation = relationship("EmployeeEvaluation", back_populates="revisions")
     editor = relationship("User", foreign_keys=[editor_id])
+
+
+# BD & Ops models (imported so metadata.create_all registers tables)
+from app.models.bd_ops import (  # noqa: E402
+    BdActivity,
+    BdDocument,
+    BdEmailConnection,
+    BdLead,
+    BdOpsClient,
+    BdOutreachEmail,
+    BdOutreachFollowup,
+    BdPartnership,
+    bd_lead_collaborators,
+    bd_lead_tasks,
+    bd_ops_client_tasks,
+    bd_partnership_collaborators,
+    bd_partnership_tasks,
+)

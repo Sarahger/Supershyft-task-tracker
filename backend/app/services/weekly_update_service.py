@@ -486,14 +486,18 @@ class WeeklyUpdateService:
         """Split open tasks into Current Week vs Next Week by due date.
 
         Incomplete work due before/in this week stays in Current Week (marked
-        carried forward when the due date slipped). After the last working day,
-        those unfinished tasks remain visible here as carried forward — Next
-        Week planning now lives on that week's own open update.
+        carried forward when the due date slipped). Carried-forward work only
+        appears on a *future* week's update after the prior working week has
+        ended (weekend check) — until then, upcoming weeks show only tasks
+        actually due that week.
         """
         period = self._period(period_start)
         cur_start, cur_end = week_date_bounds(period.period_start)
         next_start, next_end = week_date_bounds(next_monday(period.period_start))
         week_ended = working_week_has_ended(period.period_start, now)
+        # Incomplete prior-week work rolls into this period only once that prior
+        # working week is fully over (typically Sat after Friday close).
+        prior_week_ended = working_week_has_ended(previous_period_start(period.period_start), now)
 
         current_week: list[dict] = []
         next_week: list[dict] = []
@@ -535,8 +539,12 @@ class WeeklyUpdateService:
                     next_week.append(_annotate(view, carried=False))
                 return
 
-            if before_current or in_current:
-                current_week.append(_annotate(view, carried=before_current))
+            if before_current:
+                # Still mid prior week → keep CF off the upcoming week's card.
+                if prior_week_ended:
+                    current_week.append(_annotate(view, carried=True))
+            elif in_current:
+                current_week.append(_annotate(view, carried=False))
             elif in_next:
                 next_week.append(_annotate(view, carried=False))
 
@@ -1339,6 +1347,9 @@ class WeeklyUpdateService:
         cur_start, cur_end = week_date_bounds(report.period_start)
         next_start, next_end = week_date_bounds(next_monday(report.period_start))
         week_ended = working_week_has_ended(report.period_start) if editable else False
+        prior_week_ended = (
+            working_week_has_ended(previous_period_start(report.period_start)) if editable else True
+        )
         current_week: list[dict] = []
         next_week: list[dict] = []
         upcoming = next_monday(current_week_start())
@@ -1355,10 +1366,16 @@ class WeeklyUpdateService:
             in_current = cur_start <= due <= cur_end
             in_next = next_start <= due <= next_end
             if week_ended:
-                if before_current or in_current or in_next:
+                # Match live categorize: unfinished week work stays on Current Week.
+                if before_current or in_current:
+                    current_week.append(view)
+                elif in_next:
                     next_week.append(view)
                 continue
-            if before_current or in_current:
+            if before_current:
+                if prior_week_ended:
+                    current_week.append(view)
+            elif in_current:
                 current_week.append(view)
             elif in_next:
                 next_week.append(view)
