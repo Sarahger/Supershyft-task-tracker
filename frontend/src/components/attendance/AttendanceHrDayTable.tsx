@@ -48,7 +48,7 @@ export function AttendanceHrDayTable({
 
   return (
     <div className="task-table" data-testid="hr-attendance-table">
-      <div className="overflow-x-auto scrollbar-none">
+      <div className="overflow-x-auto overflow-y-hidden scrollbar-none">
         <table className="w-full text-sm">
           <thead className="task-table-header">
             <tr className="text-left text-2xs uppercase tracking-wider text-text-muted">

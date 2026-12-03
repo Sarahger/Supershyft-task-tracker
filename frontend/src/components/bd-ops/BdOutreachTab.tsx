@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Mail, Plus } from 'lucide-react';
+import { Mail, Plus, Search } from 'lucide-react';
 import { bdOpsApi, usersApi } from '../../services/endpoints';
 import type { User } from '../../types';
 import { BD_OUTREACH_STATUSES, displayName, labelFor } from '../../lib/bdOps';
@@ -91,19 +91,25 @@ export function BdOutreachTab() {
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 justify-between">
-        <div className="flex flex-wrap gap-2">
-          <input className="input text-sm" placeholder="Company" value={company} onChange={(e) => setCompany(e.target.value)} />
-          <select className="input text-sm" value={senderId} onChange={(e) => setSenderId(e.target.value)}>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-56 shrink-0">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted" />
+          <input
+            className="input pl-8 text-sm w-full"
+            placeholder="Search company…"
+            value={company}
+            onChange={(e) => setCompany(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <select className="input text-sm w-auto min-w-[8.5rem]" value={senderId} onChange={(e) => setSenderId(e.target.value)}>
             <option value="">All senders</option>
             {users.map((u) => <option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>)}
           </select>
-          <select className="input text-sm" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <select className="input text-sm w-auto min-w-[8.5rem]" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All statuses</option>
             {BD_OUTREACH_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
-        </div>
-        <div className="flex gap-2">
           <button type="button" className="btn-secondary text-sm" onClick={() => setFollowOpen(true)}>Schedule follow-up</button>
           <button type="button" className="btn-primary text-sm inline-flex items-center gap-1.5" onClick={() => setLogOpen(true)}>
             <Plus className="h-4 w-4" /> Log email

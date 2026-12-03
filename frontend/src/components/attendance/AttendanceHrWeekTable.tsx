@@ -47,7 +47,7 @@ export function AttendanceHrWeekTable({ week, loading, onSelectUser, onMarkCell 
 
   return (
     <div className="task-table" data-testid="hr-week-table">
-      <div className="overflow-x-auto scrollbar-none">
+      <div className="overflow-x-auto overflow-y-hidden scrollbar-none">
         <table className="w-full text-sm border-collapse">
           <thead className="task-table-header">
             <tr className="text-2xs uppercase tracking-wider text-text-muted">

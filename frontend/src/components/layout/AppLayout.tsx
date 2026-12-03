@@ -147,7 +147,7 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto px-4 lg:px-6 py-5 mobile-main-content">
+        <main className="flex-1 min-h-0 overflow-y-auto px-4 lg:px-6 py-5 mobile-main-content flex flex-col">
           <Outlet />
         </main>
       </div>

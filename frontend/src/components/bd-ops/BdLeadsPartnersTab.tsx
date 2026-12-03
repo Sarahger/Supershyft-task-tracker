@@ -165,8 +165,8 @@ export function BdLeadsPartnersTab({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 items-center">
-        <div className="relative flex-1 min-w-[180px] max-w-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-56 shrink-0">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted" />
           <input
             className="input pl-8 text-sm w-full"
@@ -175,28 +175,30 @@ export function BdLeadsPartnersTab({
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        {segment === 'leads' && (
-          <>
-            <select className="input text-sm" value={stage} onChange={(e) => setStage(e.target.value)}>
-              <option value="">All stages</option>
-              {BD_LEAD_STAGES.map((s) => (
-                <option key={s.value} value={s.value}>{s.label}</option>
-              ))}
-            </select>
-            <select className="input text-sm" value={priority} onChange={(e) => setPriority(e.target.value)}>
-              <option value="">All priorities</option>
-              {BD_PRIORITIES.map((p) => (
-                <option key={p.value} value={p.value}>{p.label}</option>
-              ))}
-            </select>
-          </>
-        )}
-        <select className="input text-sm" value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
-          <option value="">All owners</option>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          {segment === 'leads' && (
+            <>
+              <select className="input text-sm w-auto min-w-[8.5rem]" value={stage} onChange={(e) => setStage(e.target.value)}>
+                <option value="">All stages</option>
+                {BD_LEAD_STAGES.map((s) => (
+                  <option key={s.value} value={s.value}>{s.label}</option>
+                ))}
+              </select>
+              <select className="input text-sm w-auto min-w-[8.5rem]" value={priority} onChange={(e) => setPriority(e.target.value)}>
+                <option value="">All priorities</option>
+                {BD_PRIORITIES.map((p) => (
+                  <option key={p.value} value={p.value}>{p.label}</option>
+                ))}
+              </select>
+            </>
+          )}
+          <select className="input text-sm w-auto min-w-[8.5rem]" value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
+            <option value="">All owners</option>
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {segment === 'leads' && viewMode === 'board' && (

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Search } from 'lucide-react';
 import { bdOpsApi, usersApi } from '../../services/endpoints';
 import type { User } from '../../types';
 import { BD_OPS_STAGES, displayName, labelFor } from '../../lib/bdOps';
@@ -71,12 +72,22 @@ export function BdOperationsTab({ initialOpsId, onOpsOpen }: Props) {
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <input className="input text-sm min-w-[180px]" placeholder="Search clients…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select className="input text-sm" value={stage} onChange={(e) => setStage(e.target.value)}>
-          <option value="">All stages</option>
-          {BD_OPS_STAGES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-        </select>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-56 shrink-0">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted" />
+          <input
+            className="input pl-8 text-sm w-full"
+            placeholder="Search clients…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <select className="input text-sm w-auto min-w-[8.5rem]" value={stage} onChange={(e) => setStage(e.target.value)}>
+            <option value="">All stages</option>
+            {BD_OPS_STAGES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+          </select>
+        </div>
       </div>
 
       <div className="rounded-xl border border-dark-border bg-dark-card overflow-x-auto">
