@@ -69,8 +69,8 @@ export function BdOutreachTab() {
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-4 py-3 flex gap-3 items-start">
+    <div className="w-full space-y-5">
+      <div className="w-full rounded-xl border border-amber-500/25 bg-amber-500/5 px-4 py-3 flex gap-3 items-start">
         <Mail className="h-4 w-4 text-amber-400 mt-0.5 shrink-0" />
         <div>
           <p className="text-sm font-medium text-text-primary">
@@ -82,17 +82,17 @@ export function BdOutreachTab() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 w-full">
         {cards.map((c) => (
-          <div key={c.label} className="rounded-xl border border-dark-border bg-dark-card p-3">
+          <div key={c.label} className="rounded-xl border border-dark-border bg-dark-card p-3 min-w-0">
             <p className="text-xl font-semibold tabular-nums text-text-primary">{c.value}</p>
             <p className="text-xs text-text-secondary mt-0.5">{c.label}</p>
           </div>
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-56 shrink-0">
+      <div className="w-full flex flex-wrap items-center gap-2 justify-between">
+        <div className="relative w-full sm:w-64 shrink-0">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted" />
           <input
             className="input pl-8 text-sm w-full"
@@ -101,7 +101,7 @@ export function BdOutreachTab() {
             onChange={(e) => setCompany(e.target.value)}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+        <div className="flex flex-wrap items-center gap-2">
           <select className="input text-sm w-auto min-w-[8.5rem]" value={senderId} onChange={(e) => setSenderId(e.target.value)}>
             <option value="">All senders</option>
             {users.map((u) => <option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>)}
@@ -117,7 +117,7 @@ export function BdOutreachTab() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-dark-border bg-dark-card overflow-x-auto">
+      <div className="w-full rounded-xl border border-dark-border bg-dark-card overflow-x-auto">
         <div className="px-4 py-3 border-b border-dark-border">
           <h2 className="text-sm font-medium text-text-primary">Email Activity</h2>
         </div>
@@ -158,7 +158,7 @@ export function BdOutreachTab() {
         )}
       </div>
 
-      <div className="rounded-xl border border-dark-border bg-dark-card overflow-x-auto">
+      <div className="w-full rounded-xl border border-dark-border bg-dark-card overflow-x-auto">
         <div className="px-4 py-3 border-b border-dark-border">
           <h2 className="text-sm font-medium text-text-primary">Follow-up Queue</h2>
         </div>

@@ -115,8 +115,8 @@ export function BdLeadsPartnersTab({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2 justify-between">
+    <div className="w-full space-y-4">
+      <div className="w-full flex flex-wrap items-center gap-2 justify-between">
         <div className="inline-flex rounded-lg border border-dark-border p-0.5 bg-dark-card">
           {(['leads', 'partnerships'] as const).map((s) => (
             <button
@@ -165,8 +165,8 @@ export function BdLeadsPartnersTab({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-56 shrink-0">
+      <div className="w-full flex flex-wrap items-center gap-2 justify-between">
+        <div className="relative w-full sm:w-64 shrink-0">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted" />
           <input
             className="input pl-8 text-sm w-full"
@@ -175,7 +175,7 @@ export function BdLeadsPartnersTab({
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+        <div className="flex flex-wrap items-center gap-2">
           {segment === 'leads' && (
             <>
               <select className="input text-sm w-auto min-w-[8.5rem]" value={stage} onChange={(e) => setStage(e.target.value)}>
@@ -202,11 +202,11 @@ export function BdLeadsPartnersTab({
       </div>
 
       {segment === 'leads' && viewMode === 'board' && (
-        <div className="flex gap-3 overflow-x-auto pb-2">
+        <div className="w-full flex gap-3 overflow-x-auto pb-2">
           {[...BD_PIPELINE_STAGES, ...BD_LEAD_STAGES.filter((s) => ['won', 'lost', 'on_hold'].includes(s.value))].map((col) => (
             <div
               key={col.value}
-              className="w-64 shrink-0 rounded-xl border border-dark-border bg-dark-card flex flex-col max-h-[62vh]"
+              className="w-64 min-w-[16rem] shrink-0 rounded-xl border border-dark-border bg-dark-card flex flex-col max-h-[62vh]"
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 const id = Number(e.dataTransfer.getData('leadId'));
@@ -322,13 +322,17 @@ function LeadsTable({
   onStageChange: (id: number, stage: string) => void;
 }) {
   if (loading) {
-    return <div className="h-40 rounded-xl border border-dark-border animate-pulse" />;
+    return <div className="w-full h-40 rounded-xl border border-dark-border animate-pulse" />;
   }
   if (!leads.length) {
-    return <EmptyState title="No leads yet" description="Create a lead to start tracking opportunities." />;
+    return (
+      <div className="w-full rounded-xl border border-dark-border bg-dark-card">
+        <EmptyState title="No leads yet" description="Create a lead to start tracking opportunities." />
+      </div>
+    );
   }
   return (
-    <div className="rounded-xl border border-dark-border bg-dark-card overflow-x-auto">
+    <div className="w-full rounded-xl border border-dark-border bg-dark-card overflow-x-auto">
       <table className="task-table w-full text-sm">
         <thead>
           <tr>
@@ -376,12 +380,16 @@ function PartnershipsTable({
   loading: boolean;
   onOpen: (id: number) => void;
 }) {
-  if (loading) return <div className="h-40 rounded-xl border border-dark-border animate-pulse" />;
+  if (loading) return <div className="w-full h-40 rounded-xl border border-dark-border animate-pulse" />;
   if (!rows.length) {
-    return <EmptyState title="No partnerships yet" description="Add partners and track agreement status here." />;
+    return (
+      <div className="w-full rounded-xl border border-dark-border bg-dark-card">
+        <EmptyState title="No partnerships yet" description="Add partners and track agreement status here." />
+      </div>
+    );
   }
   return (
-    <div className="rounded-xl border border-dark-border bg-dark-card overflow-x-auto">
+    <div className="w-full rounded-xl border border-dark-border bg-dark-card overflow-x-auto">
       <table className="task-table w-full text-sm">
         <thead>
           <tr>

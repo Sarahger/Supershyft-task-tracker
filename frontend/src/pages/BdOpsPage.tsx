@@ -45,13 +45,13 @@ export default function BdOpsPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto">
+    <div className="w-full max-w-none pb-12">
       <PageHeader
         title="BD & Ops"
         subtitle="Leads, partnerships, outreach, and client operations"
       />
 
-      <div className="flex gap-1 border-b border-dark-border mb-5 overflow-x-auto">
+      <div className="flex gap-1 border-b border-dark-border mb-5 overflow-x-auto w-full">
         {TABS.map((t) => (
           <button
             key={t.id}

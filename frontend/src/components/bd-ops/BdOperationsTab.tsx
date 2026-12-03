@@ -62,18 +62,18 @@ export function BdOperationsTab({ initialOpsId, onOpsOpen }: Props) {
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div className="w-full space-y-5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full">
         {cards.map((c) => (
-          <div key={c.label} className="rounded-xl border border-dark-border bg-dark-card p-3">
+          <div key={c.label} className="rounded-xl border border-dark-border bg-dark-card p-3 min-w-0">
             <p className="text-xl font-semibold tabular-nums text-text-primary">{c.value}</p>
             <p className="text-xs text-text-secondary mt-0.5">{c.label}</p>
           </div>
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-56 shrink-0">
+      <div className="w-full flex flex-wrap items-center gap-2 justify-between">
+        <div className="relative w-full sm:w-64 shrink-0">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted" />
           <input
             className="input pl-8 text-sm w-full"
@@ -82,7 +82,7 @@ export function BdOperationsTab({ initialOpsId, onOpsOpen }: Props) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+        <div className="flex flex-wrap items-center gap-2">
           <select className="input text-sm w-auto min-w-[8.5rem]" value={stage} onChange={(e) => setStage(e.target.value)}>
             <option value="">All stages</option>
             {BD_OPS_STAGES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
@@ -90,7 +90,7 @@ export function BdOperationsTab({ initialOpsId, onOpsOpen }: Props) {
         </div>
       </div>
 
-      <div className="rounded-xl border border-dark-border bg-dark-card overflow-x-auto">
+      <div className="w-full rounded-xl border border-dark-border bg-dark-card overflow-x-auto">
         {isLoading ? (
           <div className="h-32 animate-pulse" />
         ) : clients.length === 0 ? (

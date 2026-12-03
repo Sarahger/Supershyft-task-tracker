@@ -49,10 +49,10 @@ export function BdOverviewTab({ onNavigate }: Props) {
   const snap = data.snapshot;
 
   return (
-    <div className="space-y-6">
-      <section>
+    <div className="w-full space-y-6">
+      <section className="w-full">
         <h2 className="text-sm font-medium text-text-secondary mb-3">Business Snapshot</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 w-full">
           {KPI.map((card) => {
             const Icon = card.icon;
             const value = snap[card.key as keyof typeof snap] ?? 0;
@@ -62,7 +62,7 @@ export function BdOverviewTab({ onNavigate }: Props) {
                 type="button"
                 onClick={() => onNavigate(card.tab, 'extras' in card ? (card.extras as Record<string, string>) : undefined)}
                 className={clsx(
-                  'rounded-xl border p-3 text-left transition-colors hover:bg-dark-hover',
+                  'rounded-xl border p-3 text-left transition-colors hover:bg-dark-hover min-w-0',
                   card.color,
                 )}
               >
@@ -77,8 +77,8 @@ export function BdOverviewTab({ onNavigate }: Props) {
         </div>
       </section>
 
-      <section className="grid lg:grid-cols-5 gap-4">
-        <div className="lg:col-span-3 rounded-xl border border-dark-border bg-dark-card overflow-hidden">
+      <section className="grid lg:grid-cols-5 gap-4 w-full">
+        <div className="lg:col-span-3 rounded-xl border border-dark-border bg-dark-card overflow-hidden min-w-0">
           <div className="px-4 py-3 border-b border-dark-border flex items-center justify-between gap-3">
             <h2 className="text-sm font-medium text-text-primary">Today's Team Activity</h2>
             <div className="hidden sm:flex items-center gap-4 text-2xs uppercase tracking-wide text-text-muted pr-1">
@@ -119,7 +119,7 @@ export function BdOverviewTab({ onNavigate }: Props) {
           )}
         </div>
 
-        <div className="lg:col-span-2 rounded-xl border border-dark-border bg-dark-card overflow-hidden">
+        <div className="lg:col-span-2 rounded-xl border border-dark-border bg-dark-card overflow-hidden min-w-0">
           <div className="px-4 py-3 border-b border-dark-border flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-amber-400" />
             <h2 className="text-sm font-medium text-text-primary">Needs Attention</h2>
