@@ -97,7 +97,7 @@ export default function WorkVaultPage() {
   const uploaderOptions = facets?.uploaders ?? [];
 
   return (
-    <div className="max-w-workspace mx-auto pb-12">
+    <div className="w-full max-w-none pb-12">
       <PageHeader
         title="Work Vault"
         subtitle="Your team's shared space for documents, designs and work resources."
