@@ -348,24 +348,23 @@ export function UploadResourceModal({ isOpen, folder, onClose, onUploaded }: Upl
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <Input
-                      label="Title (optional)"
-                      value={item.title}
-                      onChange={(e) => setItems((prev) => prev.map((row) => (
-                        row.key === item.key && row.kind === 'api' ? { ...row, title: e.target.value } : row
-                      )))}
-                      placeholder="Defaults to method + path"
-                    />
-                    <Input
-                      label="Description (optional)"
-                      value={item.description}
-                      onChange={(e) => setItems((prev) => prev.map((row) => (
-                        row.key === item.key && row.kind === 'api' ? { ...row, description: e.target.value } : row
-                      )))}
-                      placeholder="Optional"
-                    />
-                  </div>
+                  <Input
+                    label="Title (optional)"
+                    value={item.title}
+                    onChange={(e) => setItems((prev) => prev.map((row) => (
+                      row.key === item.key && row.kind === 'api' ? { ...row, title: e.target.value } : row
+                    )))}
+                    placeholder="Defaults to method + path"
+                  />
+                  <Textarea
+                    label="Description (optional)"
+                    value={item.description}
+                    onChange={(e) => setItems((prev) => prev.map((row) => (
+                      row.key === item.key && row.kind === 'api' ? { ...row, description: e.target.value } : row
+                    )))}
+                    placeholder="Optional"
+                    rows={4}
+                  />
                 </div>
               ))}
             </div>
