@@ -85,6 +85,7 @@ class NotificationType(str, Enum):
     DEPENDENCY_UPDATED = "dependency_updated"
     TASK_CALL = "task_call"
     ANNOUNCEMENT_MENTION = "announcement_mention"
+    WORK_VAULT_MENTION = "work_vault_mention"
     BD_HANDOFF = "bd_handoff"
     BD_FOLLOWUP = "bd_followup"
 

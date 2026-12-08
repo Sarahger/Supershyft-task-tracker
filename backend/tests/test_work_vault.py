@@ -9,7 +9,7 @@ from app.core.security import create_access_token, get_password_hash
 from app.db.base import Base
 from app.db.database import get_db
 from app.main import app
-from app.models import Department, User, WorkVaultResource
+from app.models import Department, Notification, User, WorkVaultResource
 
 
 def auth_header(user: User) -> dict:
@@ -594,6 +594,100 @@ def test_original_filename_preserved_and_optional_title_description():
         )
         assert listed_ungrouped.status_code == 200
         assert {row["id"] for row in listed_ungrouped.json()["data"]["items"]} == {loose["id"]}
+    finally:
+        app.dependency_overrides.clear()
+        session.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
+def test_tagged_user_and_team_get_work_vault_notifications():
+    client, session, engine = setup_client()
+    try:
+        tech = Department(name="Tech", description="Engineering")
+        design = Department(name="Design", description="Design")
+        session.add_all([tech, design])
+        session.flush()
+
+        uploader = User(
+            first_name="Uploader",
+            last_name="One",
+            email="uploader@test.com",
+            hashed_password=get_password_hash("x"),
+            role="employee",
+            status="active",
+        )
+        tagged = User(
+            first_name="Sarah",
+            last_name="Ger",
+            email="sarah@test.com",
+            hashed_password=get_password_hash("x"),
+            role="employee",
+            status="active",
+        )
+        teammate = User(
+            first_name="Dev",
+            last_name="Mate",
+            email="devmate@test.com",
+            hashed_password=get_password_hash("x"),
+            role="employee",
+            status="active",
+        )
+        outsider = User(
+            first_name="Out",
+            last_name="Sider",
+            email="outsider@test.com",
+            hashed_password=get_password_hash("x"),
+            role="employee",
+            status="active",
+        )
+        uploader.departments = [tech]
+        tagged.departments = [design]
+        teammate.departments = [tech]
+        outsider.departments = [design]
+        session.add_all([uploader, tagged, teammate, outsider])
+        session.commit()
+        for user in (uploader, tagged, teammate, outsider):
+            session.refresh(user)
+
+        created = create_link(
+            client,
+            uploader,
+            title="Maharashtra Force PDF",
+            tags="@Sarah Ger, @Tech",
+        )
+        assert created.status_code == 200, created.text
+        resource_id = created.json()["data"]["id"]
+
+        notes = (
+            session.query(Notification)
+            .filter(Notification.notification_type == "work_vault_mention")
+            .all()
+        )
+        recipient_ids = {note.user_id for note in notes}
+        assert tagged.id in recipient_ids
+        assert teammate.id in recipient_ids
+        assert uploader.id not in recipient_ids
+        assert outsider.id not in recipient_ids
+        assert all(note.link == f"/work-vault?resource={resource_id}" for note in notes)
+        assert all("Maharashtra Force PDF" in (note.message or "") for note in notes)
+        assert all("Uploader One has uploaded" in (note.message or "") for note in notes)
+
+        # Retagging with an already-notified person should not re-notify them.
+        before = len(notes)
+        updated = client.patch(
+            f"/api/work-vault/resources/{resource_id}",
+            json={"tags": "@Sarah Ger, @Tech, @Out Sider"},
+            headers=auth_header(uploader),
+        )
+        assert updated.status_code == 200, updated.text
+        after_notes = (
+            session.query(Notification)
+            .filter(Notification.notification_type == "work_vault_mention")
+            .all()
+        )
+        assert len(after_notes) == before + 1
+        assert any(note.user_id == outsider.id for note in after_notes)
     finally:
         app.dependency_overrides.clear()
         session.close()

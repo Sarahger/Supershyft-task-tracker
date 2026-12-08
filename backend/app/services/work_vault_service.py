@@ -13,10 +13,13 @@ from app.core.constants import (
     WORK_VAULT_CATEGORIES,
     WORK_VAULT_FILE_KINDS,
     WORK_VAULT_HTTP_METHODS,
+    NotificationType,
     UserRole,
 )
 from app.core.datetime_utils import utcnow
 from app.models import User, WorkVaultFolder, WorkVaultResource, user_departments
+from app.services.notification_service import NotificationService
+from app.utils.mentions import resolve_work_vault_tag_user_ids
 from app.utils.month_weeks import get_app_timezone
 from app.repositories.base import user_to_brief_dict
 
@@ -691,6 +694,37 @@ class WorkVaultService:
             return (url or "").strip()[:300]
         raise HTTPException(status_code=400, detail="Title is required")
 
+    def _notify_tagged_users(
+        self,
+        uploader: User,
+        resource: WorkVaultResource,
+        *,
+        previous_tags: str | None = None,
+    ) -> None:
+        recipient_ids = resolve_work_vault_tag_user_ids(resource.tags, self.db)
+        if previous_tags is not None:
+            recipient_ids -= resolve_work_vault_tag_user_ids(previous_tags, self.db)
+        recipient_ids.discard(uploader.id)
+        if not recipient_ids:
+            return
+
+        doc_name = resource.title or resource.filename or "a document"
+        title = f"{uploader.full_name} uploaded a document"
+        message = (
+            f'{uploader.full_name} has uploaded "{doc_name}". '
+            "Check it out in Work Vault."
+        )
+        link = f"/work-vault?resource={resource.id}"
+        notifications = NotificationService(self.db)
+        for user_id in recipient_ids:
+            notifications.notify(
+                user_id,
+                NotificationType.WORK_VAULT_MENTION.value,
+                title,
+                message,
+                link,
+            )
+
     def create(
         self,
         user: User,
@@ -750,7 +784,9 @@ class WorkVaultService:
             self.db.add(resource)
             self.db.commit()
             self.db.refresh(resource)
-            return self.get(resource.id)
+            created = self.get(resource.id)
+            self._notify_tagged_users(user, created)
+            return created
 
         if has_file == has_url:
             raise HTTPException(status_code=400, detail="Upload a file or add a valid URL")
@@ -791,12 +827,15 @@ class WorkVaultService:
         self.db.add(resource)
         self.db.commit()
         self.db.refresh(resource)
-        return self.get(resource.id)
+        created = self.get(resource.id)
+        self._notify_tagged_users(user, created)
+        return created
 
     def update(self, user: User, resource_id: int, data: dict) -> WorkVaultResource:
         resource = self.get(resource_id)
         if not can_manage(user, resource):
             raise HTTPException(status_code=403, detail="You can only edit your own resources")
+        previous_tags = resource.tags
         if "title" in data and data["title"] is not None:
             title_value = " ".join(str(data["title"]).split())
             if not title_value:
@@ -806,8 +845,10 @@ class WorkVaultService:
             resource.description = str(data["description"]).strip()
         if "category" in data and data["category"] is not None:
             resource.category = validate_category(str(data["category"]))
+        tags_changed = False
         if "tags" in data:
             resource.tags = parse_tags(data["tags"])
+            tags_changed = True
         resource.project_id = None
         if "http_method" in data and data["http_method"] is not None:
             if resource.file_kind != "api" and resource.category != WORK_VAULT_API_CATEGORY:
@@ -823,7 +864,10 @@ class WorkVaultService:
             else:
                 resource.url = validate_external_url(str(data["url"]))
         self.db.commit()
-        return self.get(resource.id)
+        updated = self.get(resource.id)
+        if tags_changed:
+            self._notify_tagged_users(user, updated, previous_tags=previous_tags)
+        return updated
 
     def replace_file(
         self,
