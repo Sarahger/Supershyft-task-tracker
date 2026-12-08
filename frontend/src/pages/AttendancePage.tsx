@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, isToday, parseISO, startOfWeek } from 'date-fns';
@@ -31,6 +31,8 @@ export default function AttendancePage() {
     day: Date;
     record: AttendanceRecord | null;
   } | null>(null);
+  // Auto-prompt once per page visit; month changes refetch `data` and must not reopen it.
+  const hasAutoOpenedTodayModal = useRef(false);
 
   const year = month.getFullYear();
   const monthNum = month.getMonth() + 1;
@@ -41,7 +43,9 @@ export default function AttendancePage() {
   });
 
   useEffect(() => {
+    if (hasAutoOpenedTodayModal.current) return;
     if (data && !data.today_record && !markSuccess && !editTarget) {
+      hasAutoOpenedTodayModal.current = true;
       setShowTodayModal(true);
     }
   }, [data, markSuccess, editTarget]);

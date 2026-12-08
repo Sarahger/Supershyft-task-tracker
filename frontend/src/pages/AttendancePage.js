@@ -1,5 +1,5 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, isToday, parseISO, startOfWeek } from 'date-fns';
@@ -26,6 +26,8 @@ export default function AttendancePage() {
     const [showTodayModal, setShowTodayModal] = useState(false);
     const [markSuccess, setMarkSuccess] = useState(false);
     const [editTarget, setEditTarget] = useState(null);
+    // Auto-prompt once per page visit; month changes refetch `data` and must not reopen it.
+    const hasAutoOpenedTodayModal = useRef(false);
     const year = month.getFullYear();
     const monthNum = month.getMonth() + 1;
     const { data, isLoading } = useQuery({
@@ -33,7 +35,10 @@ export default function AttendancePage() {
         queryFn: () => attendanceApi.me({ year, month: monthNum }).then((r) => r.data.data),
     });
     useEffect(() => {
+        if (hasAutoOpenedTodayModal.current)
+            return;
         if (data && !data.today_record && !markSuccess && !editTarget) {
+            hasAutoOpenedTodayModal.current = true;
             setShowTodayModal(true);
         }
     }, [data, markSuccess, editTarget]);
