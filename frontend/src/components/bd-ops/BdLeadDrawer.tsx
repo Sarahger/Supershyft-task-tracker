@@ -40,6 +40,17 @@ export function BdLeadDrawer({ leadId, users, onClose }: Props) {
     onError: () => toast.error('Update failed'),
   });
 
+  const stageMutation = useMutation({
+    mutationFn: (stage: string) => bdOpsApi.updateLeadStage(leadId, stage),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['bd-ops', 'lead', leadId] });
+      qc.invalidateQueries({ queryKey: ['bd-ops', 'leads'] });
+      qc.invalidateQueries({ queryKey: ['bd-ops', 'overview'] });
+      toast.success('Stage updated');
+    },
+    onError: () => toast.error('Could not update stage'),
+  });
+
   const startEdit = () => {
     if (!lead) return;
     setForm({
@@ -69,17 +80,29 @@ export function BdLeadDrawer({ leadId, users, onClose }: Props) {
         </div>
       ) : (
         <div className="flex flex-col h-full">
-          <div className="px-5 py-4 border-b border-dark-border">
+          <div className="px-5 py-4 pr-14 border-b border-dark-border">
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold text-text-primary">{lead.company_name}</h2>
-                <p className="text-sm text-text-secondary mt-0.5">
-                  {labelFor(BD_LEAD_STAGES, lead.stage)} · {labelFor(BD_PRIORITIES, lead.priority)}
-                </p>
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold text-text-primary truncate">{lead.company_name}</h2>
+                <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                  <select
+                    className="input text-xs py-1 w-auto min-w-[9.5rem] max-w-[14rem]"
+                    value={lead.stage}
+                    disabled={stageMutation.isPending}
+                    onChange={(e) => stageMutation.mutate(e.target.value)}
+                    aria-label="Lead stage"
+                  >
+                    {BD_LEAD_STAGES.map((s) => (
+                      <option key={s.value} value={s.value}>{s.label}</option>
+                    ))}
+                  </select>
+                  <span className="text-sm text-text-muted">·</span>
+                  <span className="text-sm text-text-secondary">{labelFor(BD_PRIORITIES, lead.priority)}</span>
+                </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 {lead.stage === 'won' && (
-                  <button type="button" className="btn-secondary text-xs" onClick={() => setHandoffOpen(true)}>
+                  <button type="button" className="btn-secondary text-xs whitespace-nowrap" onClick={() => setHandoffOpen(true)}>
                     Ops Handoff
                   </button>
                 )}

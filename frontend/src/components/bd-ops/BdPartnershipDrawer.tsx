@@ -43,7 +43,7 @@ export function BdPartnershipDrawer({ partnershipId, users, onClose }: Props) {
           <div className="animate-spin h-7 w-7 border-2 border-dark-border border-t-text-primary rounded-full" />
         </div>
       ) : (
-        <div className="p-5 space-y-4">
+        <div className="p-5 pr-14 space-y-4">
           <div>
             <h2 className="text-lg font-semibold text-text-primary">{p.organisation_name}</h2>
             <p className="text-sm text-text-secondary mt-0.5">

@@ -10,7 +10,6 @@ import {
   BD_PIPELINE_STAGES,
   BD_PRIORITIES,
   displayName,
-  labelFor,
 } from '../../lib/bdOps';
 import { Avatar } from '../ui/Avatar';
 import { EmptyState } from '../ui/Skeleton';
@@ -102,6 +101,16 @@ export function BdLeadsPartnersTab({
       qc.invalidateQueries({ queryKey: ['bd-ops', 'overview'] });
     },
     onError: () => toast.error('Could not update stage'),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: number; status: string }) =>
+      bdOpsApi.updatePartnership(id, { status }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['bd-ops', 'partnerships'] });
+      qc.invalidateQueries({ queryKey: ['bd-ops', 'overview'] });
+    },
+    onError: () => toast.error('Could not update status'),
   });
 
   const leadsByStage = useMemo(() => {
@@ -271,6 +280,7 @@ export function BdLeadsPartnersTab({
           rows={partnershipsQuery.data || []}
           loading={partnershipsQuery.isLoading}
           onOpen={setSelectedPartnershipId}
+          onStatusChange={(id, status) => statusMutation.mutate({ id, status })}
         />
       )}
 
@@ -331,14 +341,6 @@ function stageBadgeClass(stage: string) {
   if (stage === 'meeting' || stage === 'qualified') return 'text-sky-400';
   if (stage === 'interested') return 'text-amber-400';
   return 'text-text-secondary';
-}
-
-function partnershipStatusClass(status: string) {
-  if (status === 'active') return 'bg-emerald-500/15 text-emerald-400 ring-emerald-500/20';
-  if (status === 'inactive') return 'bg-dark-hover text-text-muted ring-dark-border';
-  if (status === 'agreement_in_progress') return 'bg-violet-500/15 text-violet-400 ring-violet-500/20';
-  if (status === 'discussion') return 'bg-sky-500/15 text-sky-400 ring-sky-500/20';
-  return 'bg-amber-500/15 text-amber-400 ring-amber-500/20';
 }
 
 function EmptyCell() {
@@ -420,25 +422,19 @@ function LeadsTable({
                   </span>
                 </td>
                 <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
-                  <div className="relative inline-flex max-w-[11rem]">
-                    <select
-                      className={clsx(
-                        'appearance-none bg-transparent border-0 pl-0 pr-5 py-0.5 text-xs font-medium cursor-pointer',
-                        'focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary/40 rounded',
-                        stageBadgeClass(lead.stage),
-                      )}
-                      value={lead.stage}
-                      onChange={(e) => onStageChange(lead.id, e.target.value)}
-                      aria-label="Lead stage"
-                    >
-                      {BD_LEAD_STAGES.map((s) => (
-                        <option key={s.value} value={s.value}>{s.label}</option>
-                      ))}
-                    </select>
-                    <span className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 text-text-muted text-[10px]">
-                      ▾
-                    </span>
-                  </div>
+                  <select
+                    className={clsx(
+                      'input text-xs py-1.5 w-auto min-w-[10rem] max-w-[13rem]',
+                      stageBadgeClass(lead.stage),
+                    )}
+                    value={lead.stage}
+                    onChange={(e) => onStageChange(lead.id, e.target.value)}
+                    aria-label="Lead stage"
+                  >
+                    {BD_LEAD_STAGES.map((s) => (
+                      <option key={s.value} value={s.value}>{s.label}</option>
+                    ))}
+                  </select>
                 </td>
                 <td className="px-4 py-3.5 text-text-muted tabular-nums text-xs whitespace-nowrap">
                   {lead.next_follow_up_date
@@ -458,10 +454,12 @@ function PartnershipsTable({
   rows,
   loading,
   onOpen,
+  onStatusChange,
 }: {
   rows: BdPartnership[];
   loading: boolean;
   onOpen: (id: number) => void;
+  onStatusChange: (id: number, status: string) => void;
 }) {
   if (loading) return <div className="w-full h-40 rounded-xl border border-dark-border animate-pulse" />;
   if (!rows.length) {
@@ -501,15 +499,17 @@ function PartnershipsTable({
                 <td className="px-4 py-3.5 whitespace-nowrap">
                   <OwnerCell owner={p.owner} />
                 </td>
-                <td className="px-4 py-3.5">
-                  <span
-                    className={clsx(
-                      'inline-flex items-center rounded-md px-2 py-0.5 text-2xs font-medium capitalize ring-1 ring-inset',
-                      partnershipStatusClass(p.status),
-                    )}
+                <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
+                  <select
+                    className="input text-xs py-1.5 w-auto min-w-[9.5rem] max-w-[13rem]"
+                    value={p.status}
+                    onChange={(e) => onStatusChange(p.id, e.target.value)}
+                    aria-label="Partnership status"
                   >
-                    {labelFor(BD_PARTNERSHIP_STATUSES, p.status)}
-                  </span>
+                    {BD_PARTNERSHIP_STATUSES.map((s) => (
+                      <option key={s.value} value={s.value}>{s.label}</option>
+                    ))}
+                  </select>
                 </td>
                 <td className="px-4 py-3.5 text-text-secondary text-xs capitalize whitespace-nowrap">
                   {p.agreement_status?.replace(/_/g, ' ') || <EmptyCell />}
