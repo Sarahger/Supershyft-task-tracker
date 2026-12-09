@@ -4,7 +4,14 @@ import clsx from 'clsx';
 import { LayoutGrid, List, Plus, Search } from 'lucide-react';
 import { bdOpsApi, usersApi } from '../../services/endpoints';
 import type { BdLead, BdPartnership, User } from '../../types';
-import { BD_LEAD_STAGES, BD_PIPELINE_STAGES, BD_PRIORITIES, displayName, labelFor } from '../../lib/bdOps';
+import {
+  BD_LEAD_STAGES,
+  BD_PARTNERSHIP_STATUSES,
+  BD_PIPELINE_STAGES,
+  BD_PRIORITIES,
+  displayName,
+  labelFor,
+} from '../../lib/bdOps';
 import { Avatar } from '../ui/Avatar';
 import { EmptyState } from '../ui/Skeleton';
 import { toast } from '../ui/Toast';
@@ -310,6 +317,47 @@ export function BdLeadsPartnersTab({
   );
 }
 
+function priorityBadgeClass(priority: string) {
+  if (priority === 'high') return 'bg-red-500/15 text-red-400 ring-red-500/20';
+  if (priority === 'low') return 'bg-sky-500/15 text-sky-400 ring-sky-500/20';
+  return 'bg-amber-500/15 text-amber-400 ring-amber-500/20';
+}
+
+function stageBadgeClass(stage: string) {
+  if (stage === 'won') return 'text-emerald-400';
+  if (stage === 'lost') return 'text-red-400';
+  if (stage === 'on_hold') return 'text-text-muted';
+  if (stage === 'proposal_sent' || stage === 'negotiation') return 'text-violet-400';
+  if (stage === 'meeting' || stage === 'qualified') return 'text-sky-400';
+  if (stage === 'interested') return 'text-amber-400';
+  return 'text-text-secondary';
+}
+
+function partnershipStatusClass(status: string) {
+  if (status === 'active') return 'bg-emerald-500/15 text-emerald-400 ring-emerald-500/20';
+  if (status === 'inactive') return 'bg-dark-hover text-text-muted ring-dark-border';
+  if (status === 'agreement_in_progress') return 'bg-violet-500/15 text-violet-400 ring-violet-500/20';
+  if (status === 'discussion') return 'bg-sky-500/15 text-sky-400 ring-sky-500/20';
+  return 'bg-amber-500/15 text-amber-400 ring-amber-500/20';
+}
+
+function EmptyCell() {
+  return <span className="text-text-muted/50">—</span>;
+}
+
+function OwnerCell({ owner }: { owner?: BdLead['owner'] }) {
+  const name = displayName(owner);
+  if (!owner) {
+    return <span className="text-text-muted/70 text-xs">{name}</span>;
+  }
+  return (
+    <div className="flex items-center gap-2 min-w-0">
+      <Avatar name={name} src={owner.profile_picture} size="sm" />
+      <span className="truncate text-text-secondary text-xs">{name}</span>
+    </div>
+  );
+}
+
 function LeadsTable({
   leads,
   loading,
@@ -332,41 +380,76 @@ function LeadsTable({
     );
   }
   return (
-    <div className="w-full rounded-xl border border-dark-border bg-dark-card overflow-x-auto">
-      <table className="task-table w-full text-sm">
-        <thead>
-          <tr>
-            <th>Company</th>
-            <th>Contact</th>
-            <th>Owner</th>
-            <th>Priority</th>
-            <th>Stage</th>
-            <th>Follow-up</th>
-          </tr>
-        </thead>
-        <tbody>
-          {leads.map((lead) => (
-            <tr key={lead.id} className="cursor-pointer" onClick={() => onOpen(lead.id)}>
-              <td className="font-medium text-text-primary">{lead.company_name}</td>
-              <td>{lead.contact_person || '—'}</td>
-              <td>{displayName(lead.owner)}</td>
-              <td className="capitalize">{lead.priority}</td>
-              <td onClick={(e) => e.stopPropagation()}>
-                <select
-                  className="input text-xs py-1"
-                  value={lead.stage}
-                  onChange={(e) => onStageChange(lead.id, e.target.value)}
-                >
-                  {BD_LEAD_STAGES.map((s) => (
-                    <option key={s.value} value={s.value}>{s.label}</option>
-                  ))}
-                </select>
-              </td>
-              <td>{lead.next_follow_up_date ? new Date(lead.next_follow_up_date).toLocaleDateString() : '—'}</td>
+    <div className="w-full rounded-xl border border-dark-border bg-dark-card overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="task-table-header">
+            <tr className="text-left text-2xs uppercase tracking-wider text-text-muted">
+              <th className="px-4 py-3 font-medium">Company</th>
+              <th className="px-4 py-3 font-medium">Contact</th>
+              <th className="px-4 py-3 font-medium">Owner</th>
+              <th className="px-4 py-3 font-medium">Priority</th>
+              <th className="px-4 py-3 font-medium">Stage</th>
+              <th className="px-4 py-3 font-medium">Follow-up</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {leads.map((lead) => (
+              <tr
+                key={lead.id}
+                className="border-b border-dark-border/60 last:border-0 hover:bg-dark-hover/70 cursor-pointer transition-colors"
+                onClick={() => onOpen(lead.id)}
+              >
+                <td className="px-4 py-3.5 font-medium text-text-primary whitespace-nowrap">
+                  {lead.company_name}
+                </td>
+                <td className="px-4 py-3.5 text-text-secondary whitespace-nowrap">
+                  {lead.contact_person || <EmptyCell />}
+                </td>
+                <td className="px-4 py-3.5 whitespace-nowrap">
+                  <OwnerCell owner={lead.owner} />
+                </td>
+                <td className="px-4 py-3.5">
+                  <span
+                    className={clsx(
+                      'inline-flex items-center rounded-md px-2 py-0.5 text-2xs font-medium capitalize ring-1 ring-inset',
+                      priorityBadgeClass(lead.priority),
+                    )}
+                  >
+                    {lead.priority}
+                  </span>
+                </td>
+                <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
+                  <div className="relative inline-flex max-w-[11rem]">
+                    <select
+                      className={clsx(
+                        'appearance-none bg-transparent border-0 pl-0 pr-5 py-0.5 text-xs font-medium cursor-pointer',
+                        'focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary/40 rounded',
+                        stageBadgeClass(lead.stage),
+                      )}
+                      value={lead.stage}
+                      onChange={(e) => onStageChange(lead.id, e.target.value)}
+                      aria-label="Lead stage"
+                    >
+                      {BD_LEAD_STAGES.map((s) => (
+                        <option key={s.value} value={s.value}>{s.label}</option>
+                      ))}
+                    </select>
+                    <span className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 text-text-muted text-[10px]">
+                      ▾
+                    </span>
+                  </div>
+                </td>
+                <td className="px-4 py-3.5 text-text-muted tabular-nums text-xs whitespace-nowrap">
+                  {lead.next_follow_up_date
+                    ? new Date(lead.next_follow_up_date).toLocaleDateString()
+                    : <EmptyCell />}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -389,31 +472,58 @@ function PartnershipsTable({
     );
   }
   return (
-    <div className="w-full rounded-xl border border-dark-border bg-dark-card overflow-x-auto">
-      <table className="task-table w-full text-sm">
-        <thead>
-          <tr>
-            <th>Organisation</th>
-            <th>Contact</th>
-            <th>Owner</th>
-            <th>Status</th>
-            <th>Agreement</th>
-            <th>Renewal</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((p) => (
-            <tr key={p.id} className="cursor-pointer" onClick={() => onOpen(p.id)}>
-              <td className="font-medium text-text-primary">{p.organisation_name}</td>
-              <td>{p.contact_person || '—'}</td>
-              <td>{displayName(p.owner)}</td>
-              <td>{labelFor([{ value: p.status, label: p.status.replace(/_/g, ' ') }], p.status)}</td>
-              <td>{p.agreement_status || '—'}</td>
-              <td>{p.renewal_date ? new Date(p.renewal_date).toLocaleDateString() : '—'}</td>
+    <div className="w-full rounded-xl border border-dark-border bg-dark-card overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="task-table-header">
+            <tr className="text-left text-2xs uppercase tracking-wider text-text-muted">
+              <th className="px-4 py-3 font-medium">Organisation</th>
+              <th className="px-4 py-3 font-medium">Contact</th>
+              <th className="px-4 py-3 font-medium">Owner</th>
+              <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium">Agreement</th>
+              <th className="px-4 py-3 font-medium">Renewal</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((p) => (
+              <tr
+                key={p.id}
+                className="border-b border-dark-border/60 last:border-0 hover:bg-dark-hover/70 cursor-pointer transition-colors"
+                onClick={() => onOpen(p.id)}
+              >
+                <td className="px-4 py-3.5 font-medium text-text-primary whitespace-nowrap">
+                  {p.organisation_name}
+                </td>
+                <td className="px-4 py-3.5 text-text-secondary whitespace-nowrap">
+                  {p.contact_person || <EmptyCell />}
+                </td>
+                <td className="px-4 py-3.5 whitespace-nowrap">
+                  <OwnerCell owner={p.owner} />
+                </td>
+                <td className="px-4 py-3.5">
+                  <span
+                    className={clsx(
+                      'inline-flex items-center rounded-md px-2 py-0.5 text-2xs font-medium capitalize ring-1 ring-inset',
+                      partnershipStatusClass(p.status),
+                    )}
+                  >
+                    {labelFor(BD_PARTNERSHIP_STATUSES, p.status)}
+                  </span>
+                </td>
+                <td className="px-4 py-3.5 text-text-secondary text-xs capitalize whitespace-nowrap">
+                  {p.agreement_status?.replace(/_/g, ' ') || <EmptyCell />}
+                </td>
+                <td className="px-4 py-3.5 text-text-muted tabular-nums text-xs whitespace-nowrap">
+                  {p.renewal_date
+                    ? new Date(p.renewal_date).toLocaleDateString()
+                    : <EmptyCell />}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
