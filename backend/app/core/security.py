@@ -1,10 +1,12 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import bcrypt
 from jose import JWTError, jwt
 
 from app.core.config import settings
+
+ATTENDANCE_EMAIL_MARK_TYPE = "attendance_email_mark"
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -40,3 +42,31 @@ def decode_token(token: str) -> dict[str, Any] | None:
         return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
     except JWTError:
         return None
+
+
+def create_attendance_email_mark_token(
+    user_id: int,
+    attendance_date: date,
+    status: str,
+    *,
+    expires_delta: timedelta | None = None,
+) -> str:
+    """Signed one-click mark link for attendance reminder emails (expires same day)."""
+    expire = datetime.now(timezone.utc) + (expires_delta or timedelta(hours=14))
+    payload = {
+        "sub": str(user_id),
+        "type": ATTENDANCE_EMAIL_MARK_TYPE,
+        "date": attendance_date.isoformat(),
+        "status": status,
+        "exp": expire,
+    }
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+
+
+def decode_attendance_email_mark_token(token: str) -> dict[str, Any] | None:
+    payload = decode_token(token)
+    if not payload or payload.get("type") != ATTENDANCE_EMAIL_MARK_TYPE:
+        return None
+    if not payload.get("sub") or not payload.get("date") or not payload.get("status"):
+        return None
+    return payload

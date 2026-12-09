@@ -87,3 +87,30 @@ def cron_weekly_updates_rollover(
             f"employees={result.get('employee_count', 0)}"
         ),
     )
+
+
+@router.post("/attendance-reminder")
+@router.get("/attendance-reminder")
+def cron_attendance_reminder(
+    db: Session = Depends(get_db),
+    authorization: str | None = Header(default=None),
+):
+    """1:00 PM IST on working days: email employees who have not marked today's attendance."""
+    _verify_cron(authorization)
+    from app.services.attendance_reminder_service import AttendanceReminderService
+
+    result = AttendanceReminderService(db).run()
+    if result.get("skipped"):
+        reason = result.get("reason", "skipped")
+        return APIResponse(
+            data=result,
+            message=f"Attendance reminder skipped ({reason}); recipients={result.get('recipients', 0)}",
+        )
+    return APIResponse(
+        data=result,
+        message=(
+            f"Attendance reminders sent={result.get('sent', 0)} "
+            f"failed={result.get('failed', 0)} "
+            f"recipients={result.get('recipients', 0)}"
+        ),
+    )

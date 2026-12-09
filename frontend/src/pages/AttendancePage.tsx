@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, isToday, parseISO, startOfWeek } from 'date-fns';
 import { Shield } from 'lucide-react';
@@ -14,7 +14,8 @@ import { AttendanceSummaryCard } from '../components/attendance/AttendanceSummar
 import { AttendanceCalendar } from '../components/attendance/AttendanceCalendar';
 import { AttendanceMarkModal } from '../components/attendance/AttendanceMarkModal';
 import type { AttendanceRecord, AttendanceStatus } from '../types';
-import { isAttendanceEditableDay } from '../components/attendance/attendanceUtils';
+import { ATTENDANCE_STATUS_LABELS } from '../types';
+import { isAttendanceEditableDay, normalizeStatus } from '../components/attendance/attendanceUtils';
 
 function toIsoDate(d: Date): string {
   return format(d, 'yyyy-MM-dd');
@@ -23,6 +24,7 @@ function toIsoDate(d: Date): string {
 export default function AttendancePage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const now = new Date();
   const [month, setMonth] = useState(now);
   const [showTodayModal, setShowTodayModal] = useState(false);
@@ -33,6 +35,7 @@ export default function AttendancePage() {
   } | null>(null);
   // Auto-prompt once per page visit; month changes refetch `data` and must not reopen it.
   const hasAutoOpenedTodayModal = useRef(false);
+  const handledEmailMark = useRef(false);
 
   const year = month.getFullYear();
   const monthNum = month.getMonth() + 1;
@@ -41,6 +44,28 @@ export default function AttendancePage() {
     queryKey: ['attendance', 'me', year, monthNum],
     queryFn: () => attendanceApi.me({ year, month: monthNum }).then((r) => r.data.data),
   });
+
+  useEffect(() => {
+    if (handledEmailMark.current) return;
+    const marked = normalizeStatus(searchParams.get('marked'));
+    const markError = searchParams.get('mark_error');
+    if (!marked && !markError) return;
+
+    handledEmailMark.current = true;
+    hasAutoOpenedTodayModal.current = true;
+    if (marked) {
+      setMarkSuccess(true);
+      toast.success(`Attendance saved as ${ATTENDANCE_STATUS_LABELS[marked]}`);
+      queryClient.invalidateQueries({ queryKey: ['attendance'] });
+    } else if (markError === 'link_expired' || markError === 'invalid_or_expired') {
+      toast.error('That attendance link has expired. Please mark attendance here.');
+      setShowTodayModal(true);
+    } else {
+      toast.error('Could not mark attendance from email. Please try again here.');
+      setShowTodayModal(true);
+    }
+    setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams, queryClient]);
 
   useEffect(() => {
     if (hasAutoOpenedTodayModal.current) return;

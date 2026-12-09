@@ -102,3 +102,65 @@ def send_plain_urgent_email_sync(to: str, subject: str, body: str) -> bool:
     </body></html>
     """
     return send_email_sync(to, subject, html)
+
+
+def send_attendance_reminder_email(
+    to: str,
+    first_name: str,
+    open_url: str,
+    mark_links: list[dict[str, str]],
+    attendance_date,
+) -> bool:
+    """Reminder with one-click status buttons and a deep link to /attendance."""
+    app_name = escape(settings.APP_NAME)
+    safe_name = escape(first_name or "there")
+    date_label = escape(attendance_date.strftime("%A, %d %b %Y"))
+    safe_open = escape(open_url, quote=True)
+
+    buttons = []
+    for item in mark_links:
+        label = escape(item["label"])
+        url = escape(item["url"], quote=True)
+        buttons.append(
+            f'<a href="{url}" style="display:inline-block;margin:4px 6px 4px 0;padding:10px 14px;'
+            f'background:#111827;color:#ffffff;text-decoration:none;border-radius:6px;'
+            f'font-size:13px;font-weight:600;">{label}</a>'
+        )
+    buttons_html = "\n".join(buttons)
+
+    subject = f"Reminder: mark today's attendance ({attendance_date.isoformat()})"
+    html = f"""
+    <!DOCTYPE html>
+    <html>
+    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; margin: 0; padding: 24px; background: #f4f5f7;">
+        <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 10px; overflow: hidden; border: 1px solid #e5e7eb;">
+            <div style="padding: 20px 24px; background: #111827; color: #ffffff;">
+                <p style="margin: 0; font-size: 12px; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.08em;">{app_name}</p>
+                <h1 style="margin: 8px 0 0; font-size: 20px; font-weight: 600; line-height: 1.3;">Mark your attendance</h1>
+            </div>
+            <div style="padding: 24px;">
+                <p style="margin: 0 0 12px; color: #374151; font-size: 15px; line-height: 1.6;">
+                    Hi {safe_name},
+                </p>
+                <p style="margin: 0 0 16px; color: #374151; font-size: 15px; line-height: 1.6;">
+                    You have not marked attendance for <strong>{date_label}</strong> yet.
+                    Tap a status below to mark it now, or open Task Tracker.
+                </p>
+                <div style="margin: 8px 0 20px;">
+                    {buttons_html}
+                </div>
+                <a href="{safe_open}" style="display:inline-block;padding:10px 18px;background:#ffffff;color:#111827;
+                    text-decoration:none;border-radius:6px;font-size:14px;border:1px solid #d1d5db;font-weight:600;">
+                    Open attendance tab
+                </a>
+            </div>
+            <div style="padding: 16px 24px; border-top: 1px solid #e5e7eb; background: #f9fafb;">
+                <p style="margin: 0; color: #9ca3af; font-size: 12px;">
+                    These one-click links expire at the end of the day and only mark attendance for you.
+                </p>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+    return send_email_sync(to, subject, html)
