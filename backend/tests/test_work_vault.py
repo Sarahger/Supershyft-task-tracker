@@ -377,6 +377,38 @@ def test_title_folders_and_date_filter():
         engine.dispose()
 
 
+def test_get_folder_by_id_includes_owner():
+    client, session, engine = setup_client()
+    try:
+        emp, other, _admin = make_users(session)
+        created = client.post(
+            "/api/work-vault/folders",
+            json={"name": "Shareable pack", "description": "For the team"},
+            headers=auth_header(emp),
+        )
+        assert created.status_code == 200, created.text
+        folder_id = created.json()["data"]["id"]
+
+        fetched = client.get(f"/api/work-vault/folders/{folder_id}", headers=auth_header(other))
+        assert fetched.status_code == 200, fetched.text
+        data = fetched.json()["data"]
+        assert data["id"] == folder_id
+        assert data["name"] == "Shareable pack"
+        assert data["description"] == "For the team"
+        assert data["owner_id"] == emp.id
+        assert data["owner"]["id"] == emp.id
+        assert data["owner"]["first_name"] == "Emp"
+        assert data["count"] == 0
+
+        missing = client.get("/api/work-vault/folders/999999", headers=auth_header(other))
+        assert missing.status_code == 404
+    finally:
+        app.dependency_overrides.clear()
+        session.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
 def test_department_unread_and_people_folders():
     client, session, engine = setup_client()
     try:

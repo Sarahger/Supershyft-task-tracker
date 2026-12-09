@@ -1084,6 +1084,13 @@ export interface WorkVaultTitleFolder {
   updated_at?: string | null;
   can_edit?: boolean;
   can_delete: boolean;
+  owner?: {
+    id: number;
+    first_name: string;
+    last_name: string;
+    profile_picture?: string | null;
+    job_title?: string | null;
+  } | null;
 }
 
 export interface WorkVaultPersonFolder {

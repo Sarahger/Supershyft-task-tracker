@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Folder, FolderOpen, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, Folder, FolderOpen, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { workVaultApi } from '../../services/endpoints';
@@ -12,6 +12,16 @@ import { ResourceGrid, ResourceGridSkeleton, ResourceRow } from './ResourceRow';
 import { apiErrorMessage, uploaderName } from '../../lib/workVault';
 import { useAuth } from '../../contexts/AuthContext';
 import type { WorkVaultPersonFolder, WorkVaultResource, WorkVaultTitleFolder } from '../../types';
+
+async function copyFolderLink(folderId: number) {
+  const link = `${window.location.origin}/work-vault?folder=${folderId}`;
+  try {
+    await navigator.clipboard.writeText(link);
+    toast.success('Folder link copied');
+  } catch {
+    toast.error('Could not copy link');
+  }
+}
 
 const DESCRIPTION_COLLAPSE_AT = 160;
 
@@ -59,7 +69,10 @@ export function PeopleFolders({
   isLoading,
   emptyTitle,
   openFolderId,
+  openTitleId,
+  titleFolderFallback,
   onOpenFolder,
+  onOpenTitleFolder,
   listParams,
   onOpenResource,
   onUpload,
@@ -68,20 +81,33 @@ export function PeopleFolders({
   isLoading: boolean;
   emptyTitle: string;
   openFolderId: number | null;
+  openTitleId: number | null;
+  titleFolderFallback?: WorkVaultTitleFolder | null;
   onOpenFolder: (id: number | null) => void;
+  onOpenTitleFolder: (id: number | null) => void;
   listParams: Record<string, unknown>;
   onOpenResource: (resource: WorkVaultResource) => void;
   onUpload: (folder?: WorkVaultTitleFolder) => void;
 }) {
   const { user } = useAuth();
   const qc = useQueryClient();
-  const [openTitleId, setOpenTitleId] = useState<number | null>(null);
   const [showNewFolder, setShowNewFolder] = useState(false);
   const [editingFolder, setEditingFolder] = useState<WorkVaultTitleFolder | null>(null);
   const [folderName, setFolderName] = useState('');
   const [folderDescription, setFolderDescription] = useState('');
 
-  const openFolder = folders.find((folder) => folder.id === openFolderId) ?? null;
+  const openFolder = folders.find((folder) => folder.id === openFolderId)
+    ?? (openFolderId != null && titleFolderFallback?.owner_id === openFolderId && titleFolderFallback.owner
+      ? {
+          id: titleFolderFallback.owner.id,
+          first_name: titleFolderFallback.owner.first_name,
+          last_name: titleFolderFallback.owner.last_name,
+          profile_picture: titleFolderFallback.owner.profile_picture,
+          job_title: titleFolderFallback.owner.job_title,
+          count: titleFolderFallback.count,
+          has_new: false,
+        }
+      : null);
   const isOwn = !!user && openFolderId === user.id;
 
   const { data: titleFolders, isLoading: loadingFolders } = useQuery({
@@ -97,7 +123,8 @@ export function PeopleFolders({
     enabled: openFolderId != null,
   });
 
-  const openTitle = (titleFolders ?? []).find((folder) => folder.id === openTitleId) ?? null;
+  const openTitle = (titleFolders ?? []).find((folder) => folder.id === openTitleId)
+    ?? (titleFolderFallback?.id === openTitleId ? titleFolderFallback : null);
 
   const { data, isLoading: loadingFiles } = useQuery({
     queryKey: ['work-vault', 'folder-items', openTitleId, listParams],
@@ -184,12 +211,16 @@ export function PeopleFolders({
     );
   }
 
+  if (openFolder && openTitleId != null && !openTitle && loadingFolders) {
+    return <ResourceGridSkeleton count={7} />;
+  }
+
   if (openFolder && openTitle) {
     return (
       <div>
         <button
           type="button"
-          onClick={() => setOpenTitleId(null)}
+          onClick={() => onOpenTitleFolder(null)}
           className="flex items-center gap-2 mb-3 text-sm text-text-secondary hover:text-text-primary min-h-[40px]"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -207,6 +238,14 @@ export function PeopleFolders({
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <Button
+              size="sm"
+              variant="secondary"
+              className="gap-1.5"
+              onClick={() => { void copyFolderLink(openTitle.id); }}
+            >
+              <Copy className="h-3.5 w-3.5" /> Copy link
+            </Button>
             {openTitle.can_edit && (
               <Button size="sm" variant="secondary" onClick={() => openEditFolder(openTitle)} className="gap-1.5">
                 <Pencil className="h-3.5 w-3.5" /> Edit
@@ -345,7 +384,7 @@ export function PeopleFolders({
                   <div key={folder.id} className="flex items-stretch rounded-lg border border-dark-border hover:bg-dark-hover">
                     <button
                       type="button"
-                      onClick={() => setOpenTitleId(folder.id)}
+                      onClick={() => onOpenTitleFolder(folder.id)}
                       className="flex items-center gap-3 px-3 py-3 text-left min-w-0 flex-1"
                     >
                       <Folder className="h-8 w-8 text-text-muted shrink-0" />
@@ -357,6 +396,15 @@ export function PeopleFolders({
                       </span>
                     </button>
                     <div className="flex flex-col border-l border-dark-border">
+                      <button
+                        type="button"
+                        className="px-3 flex-1 text-text-muted hover:text-text-primary"
+                        onClick={() => { void copyFolderLink(folder.id); }}
+                        aria-label={`Copy link to ${folder.name}`}
+                        title="Copy link"
+                      >
+                        <Copy className="h-4 w-4" />
+                      </button>
                       {folder.can_edit && (
                         <button
                           type="button"
@@ -449,10 +497,7 @@ export function PeopleFolders({
           <button
             key={folder.id}
             type="button"
-            onClick={() => {
-              setOpenTitleId(null);
-              onOpenFolder(folder.id);
-            }}
+            onClick={() => onOpenFolder(folder.id)}
             className="flex items-center gap-3 px-3 py-3 rounded-lg border border-dark-border hover:bg-dark-hover text-left transition-colors"
           >
             <span className="relative shrink-0">

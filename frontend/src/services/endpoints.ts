@@ -343,6 +343,8 @@ export const workVaultApi = {
     api.get<APIResponse<{ items: WorkVaultPersonFolder[] }>>('/work-vault/people', { params }),
   folders: (params?: Record<string, unknown>) =>
     api.get<APIResponse<{ items: WorkVaultTitleFolder[] }>>('/work-vault/folders', { params }),
+  getFolder: (id: number) =>
+    api.get<APIResponse<WorkVaultTitleFolder>>(`/work-vault/folders/${id}`),
   createFolder: (name?: string, description?: string, unique = false) =>
     api.post<APIResponse<WorkVaultTitleFolder>>('/work-vault/folders', {
       ...(name != null && name !== '' ? { name } : {}),

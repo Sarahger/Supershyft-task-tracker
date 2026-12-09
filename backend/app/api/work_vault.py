@@ -106,6 +106,28 @@ def list_folders(
     return APIResponse(data=data)
 
 
+@router.get("/folders/{folder_id}")
+def get_folder(
+    folder_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    service = WorkVaultService(db)
+    folder = service.get_folder(folder_id)
+    count = db.query(WorkVaultResource).filter(WorkVaultResource.folder_id == folder.id).count()
+    data = service.folder_to_dict(folder, current_user, count=count)
+    owner = db.query(User).filter(User.id == folder.owner_id).first()
+    if owner:
+        data["owner"] = {
+            "id": owner.id,
+            "first_name": owner.first_name,
+            "last_name": owner.last_name,
+            "profile_picture": owner.profile_picture,
+            "job_title": owner.job_title,
+        }
+    return APIResponse(data=data)
+
+
 @router.post("/folders")
 def create_folder(
     body: WorkVaultFolderCreate,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
@@ -27,6 +27,8 @@ export default function WorkVaultPage() {
   const [uploadFolder, setUploadFolder] = useState<WorkVaultTitleFolder | null>(null);
   const [selected, setSelected] = useState<WorkVaultResource | null>(null);
   const [openFolderId, setOpenFolderId] = useState<number | null>(null);
+  const [openTitleId, setOpenTitleId] = useState<number | null>(null);
+  const skipFilterReset = useRef(true);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search.trim()), 300);
@@ -34,8 +36,17 @@ export default function WorkVaultPage() {
   }, [search]);
 
   useEffect(() => {
+    if (skipFilterReset.current) {
+      skipFilterReset.current = false;
+      return;
+    }
     setOpenFolderId(uploaderId ? Number(uploaderId) : null);
-  }, [debounced, category, fileKind, uploaderId]);
+    setOpenTitleId(null);
+    setSearchParams((prev) => {
+      if (!prev.get('folder') && !prev.get('resource')) return prev;
+      return {};
+    }, { replace: true });
+  }, [debounced, category, fileKind, uploaderId, setSearchParams]);
 
   useEffect(() => {
     workVaultApi.markSeen().then(() => {
@@ -64,26 +75,56 @@ export default function WorkVaultPage() {
   });
 
   const resourceId = searchParams.get('resource');
+  const folderIdParam = searchParams.get('folder');
   const { data: linkedResource } = useQuery({
     queryKey: ['work-vault', 'resource', resourceId],
     queryFn: () => workVaultApi.get(Number(resourceId)).then((r) => r.data.data),
     enabled: !!resourceId && Number.isFinite(Number(resourceId)),
+  });
+  const { data: linkedFolder } = useQuery({
+    queryKey: ['work-vault', 'folder', folderIdParam],
+    queryFn: () => workVaultApi.getFolder(Number(folderIdParam)).then((r) => r.data.data),
+    enabled: !!folderIdParam && Number.isFinite(Number(folderIdParam)),
   });
 
   useEffect(() => {
     if (linkedResource) setSelected(linkedResource);
   }, [linkedResource]);
 
+  useEffect(() => {
+    if (!linkedFolder) return;
+    setOpenFolderId(linkedFolder.owner_id);
+    setOpenTitleId(linkedFolder.id);
+  }, [linkedFolder]);
+
   const total = (people ?? []).reduce((sum, folder) => sum + folder.count, 0);
+
+  const writeParams = (next: Record<string, string>) => {
+    setSearchParams(next, { replace: true });
+  };
 
   const openResource = (resource: WorkVaultResource) => {
     setSelected(resource);
-    setSearchParams({ resource: String(resource.id) }, { replace: true });
+    const next: Record<string, string> = { resource: String(resource.id) };
+    if (openTitleId != null) next.folder = String(openTitleId);
+    writeParams(next);
   };
 
   const closeResource = () => {
     setSelected(null);
-    setSearchParams({}, { replace: true });
+    writeParams(openTitleId != null ? { folder: String(openTitleId) } : {});
+  };
+
+  const openPersonFolder = (id: number | null) => {
+    setOpenFolderId(id);
+    setOpenTitleId(null);
+    writeParams({});
+  };
+
+  const openTitleFolder = (id: number | null) => {
+    setOpenTitleId(id);
+    if (id != null) writeParams({ folder: String(id) });
+    else writeParams({});
   };
 
   const categoryOptions = useMemo(
@@ -165,7 +206,10 @@ export default function WorkVaultPage() {
         isLoading={peopleLoading}
         emptyTitle={debounced ? 'No matching people' : 'No people folders yet'}
         openFolderId={openFolderId}
-        onOpenFolder={setOpenFolderId}
+        openTitleId={openTitleId}
+        titleFolderFallback={linkedFolder ?? null}
+        onOpenFolder={openPersonFolder}
+        onOpenTitleFolder={openTitleFolder}
         listParams={{ ...facetParams, sort }}
         onOpenResource={openResource}
         onUpload={(folder) => {
