@@ -432,7 +432,7 @@ export function TasksWorkspace({
 
       {/* Desktop department tabs */}
       {showQuickFilters && !isMobile && (
-        <div className="flex items-center gap-1.5 mb-4 overflow-x-auto flex-nowrap pb-0.5 -mx-1 px-1">
+        <div className="flex items-center gap-1.5 mb-4 overflow-x-auto flex-nowrap pb-0.5 -mx-1 px-1 shrink-0">
           {deptTabOptions.map((opt) => {
             const active = String(deptTab) === opt.id;
             return (
