@@ -211,7 +211,8 @@ export function PeopleFolders({
     );
   }
 
-  if (openFolder && openTitleId != null && !openTitle && loadingFolders) {
+  // Avoid falling back to the person list while a title folder id is selected but unresolved.
+  if (openFolder && openTitleId != null && !openTitle) {
     return <ResourceGridSkeleton count={7} />;
   }
 

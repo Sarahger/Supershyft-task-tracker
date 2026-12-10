@@ -35,6 +35,8 @@ export default function WorkVaultPage() {
     return () => clearTimeout(t);
   }, [search]);
 
+  // Reset drill-down when filters change. Do not list setSearchParams as a dep —
+  // its identity changes when the URL updates and would immediately close opened folders.
   useEffect(() => {
     if (skipFilterReset.current) {
       skipFilterReset.current = false;
@@ -46,7 +48,8 @@ export default function WorkVaultPage() {
       if (!prev.get('folder') && !prev.get('resource')) return prev;
       return {};
     }, { replace: true });
-  }, [debounced, category, fileKind, uploaderId, setSearchParams]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setSearchParams identity changes with URL
+  }, [debounced, category, fileKind, uploaderId]);
 
   useEffect(() => {
     workVaultApi.markSeen().then(() => {
@@ -123,8 +126,18 @@ export default function WorkVaultPage() {
 
   const openTitleFolder = (id: number | null) => {
     setOpenTitleId(id);
-    if (id != null) writeParams({ folder: String(id) });
-    else writeParams({});
+    if (id != null) {
+      writeParams({ folder: String(id) });
+      return;
+    }
+    // Keep person folder open; only drop the deep-link query param.
+    setSearchParams((prev) => {
+      if (!prev.get('folder') && !prev.get('resource')) return prev;
+      const next = new URLSearchParams(prev);
+      next.delete('folder');
+      next.delete('resource');
+      return next;
+    }, { replace: true });
   };
 
   const categoryOptions = useMemo(
